@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.5.3-rc.1 - 2026-12-18
+
+Release pipeline test build, not a feature release. It is the first release built by GitHub Actions, with build attestations and a Developer ID signed and notarized macOS binary. The application code is the same as v0.5.2. Use v0.5.2 unless you are helping test the build pipeline.
+
 ## v0.5.2 - 2026-12-18
 
 Windows installer release. Tested on bare-metal Windows 11 with an Expert 1.3K-FA over USB (FTDI): live status, dashboard restart, automatic reconnect, reboot and wake handoff.
