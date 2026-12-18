@@ -1,8 +1,61 @@
 # Expert Amp Server
 
-Expert Amp Server is a small Go server for local-network monitoring and control of SPE Expert amplifiers. Run it near the amp, open it from a browser, and get a practical amp panel without needing the vendor Windows app on the operating computer.
+Expert Amp Server lets you monitor and control an SPE Expert amplifier from a web browser. Connect a Windows PC, Raspberry Pi or Linux computer to the amp by USB, then open the dashboard on that computer or another device on your station network. You can see the amp's display and use its front-panel controls without the vendor Windows app. A command-line build for Apple silicon Macs is also provided, but it has not been tested with an amp.
 
-It is meant for radio-side computers like a Raspberry Pi, an Apache Labs ANAN G2 internal Raspberry Pi Compute Module, or any small Linux box that can talk to the amp's built-in USB Type-B control port.
+![Front Panel layout](docs/reference/screens/watch-panel/front-panel-default.png)
+
+**Trusted station network only.** There is no login. Anyone who can reach the server can control the amplifier. Do not expose it to the public internet. See [Network and safety model](#network-and-safety-model) before allowing access from other devices.
+
+## Get started
+
+Download, install, and open the dashboard. You do not need Go or the source code to use a release.
+
+### Windows
+
+1. Download the Windows x64 installer, `expert-amp-server_v0.5.2_windows_setup.exe`, from [GitHub Releases](https://github.com/FtlC-ian/expert-amp-server/releases/latest).
+2. Run the installer and approve the administrator prompt. The installer is not signed yet, so Windows may warn you. See the [Windows installation guide](docs/INSTALL_WINDOWS.md) for what to click. The box "Allow other devices on my home network" is ticked by default. Untick it if you only use the amp from this PC, because the dashboard has no password.
+3. Connect the amp's USB control port, then open **Expert Amp Server Dashboard** from the Start menu. In **Settings**, select the amp's COM port, save, and press **Restart Server**.
+
+The server runs in the background. You can also open <http://localhost:8088/> on the Windows PC.
+
+If you prefer to run it manually without installing a Windows service, the same release includes `expert-amp-server_v0.5.2_windows_amd64.exe`. Run it from a folder you want to keep, leave its window open, and visit <http://localhost:8088/>.
+
+### Raspberry Pi / Linux
+
+1. Download the binary for your computer from [GitHub Releases](https://github.com/FtlC-ian/expert-amp-server/releases/latest): Linux ARM64 for a 64-bit Pi, ARMv7 for a 32-bit Pi, or AMD64 for an x64 Linux PC. If you are not sure which, choose ARM64 for a Pi 4 or 5 running 64-bit Raspberry Pi OS.
+2. Follow the [Raspberry Pi / Linux guide](docs/INSTALL_PI.md). It shows how to start the program, let it use the USB port, and keep it running in the background.
+3. Connect the amp's USB control port and open `http://YOUR-COMPUTER-IP:8088/` on your trusted station network. In **Settings**, choose the serial port, save, and press **Restart Server**.
+
+### macOS
+
+The release also includes an untested `darwin/arm64` command-line binary for Apple silicon Macs, not a `.pkg` installer or a Mac app. It has not been tested with an amp. There is no Intel Mac binary in the current release.
+
+1. Download `expert-amp-server_v0.5.2_darwin_arm64` from [GitHub Releases](https://github.com/FtlC-ian/expert-amp-server/releases/latest). Put it in a folder you want to keep.
+2. In Terminal, change to that folder and run:
+
+   ```sh
+   chmod +x expert-amp-server_v0.5.2_darwin_arm64
+   ./expert-amp-server_v0.5.2_darwin_arm64 -config ./config.json
+   ```
+
+3. Keep Terminal open. Connect the amp's USB control port and open <http://localhost:8088/>. The serial port name looks like `/dev/cu.usbserial-...` or `/dev/cu.usbmodem...`. In **Settings**, choose the amp's serial port, save, then stop the server with Control-C and run the same command again.
+
+macOS may refuse to open a file downloaded from the web. If it does, run `xattr -d com.apple.quarantine expert-amp-server_v0.5.2_darwin_arm64` in Terminal, then try again. The file is not signed or notarized.
+
+This is a manual setup, not an installer-managed background service.
+
+## What you need
+
+- An SPE Expert amplifier.
+- A Windows PC, Raspberry Pi, or Linux computer near the amp. An untested build is also available for Apple silicon Macs. Use a machine supported by the release downloads listed above.
+- A USB cable from that computer to the amp's built-in USB Type-B control port. Do not use the separate CAT radio serial ports for Expert Amp Server.
+- A trusted station LAN if you want to open the dashboard from another computer or phone.
+
+Development and fan-control hardware testing use a First Series Expert 1.3K-FA. Users have also reported the server working on Expert 1.5K-FA and 2K-FA amplifiers; one 2K-FA installation uses the confirmed 57600 troubleshooting fallback.
+
+The Windows installer was tested on Windows 11 with a 1.3K-FA over USB.
+
+Fan-control profiles are hardware-confirmed for the First Series 1.3K-FA, Second Series 1.5K-FA, and exact-firmware Third Series 2K-FA. See [Fan cooling and temperature safety](#fan-cooling-and-temperature-safety) for the limits before enabling automation.
 
 ## What it does
 
@@ -11,41 +64,38 @@ It is meant for radio-side computers like a Raspberry Pi, an Apache Labs ANAN G2
 - Gives you local-network amp controls: operate/standby, power level, antenna, input, tune, display/menu controls, and power-off where supported.
 - Adds display-verified manual and automatic fan cooling with timed Fan Boost, plus optional state-gated overtemperature standby protection.
 - Includes a disabled-by-default Menu Debug & Reporting wizard for automatic evidence-gated fan compatibility tests and sanitized reports; bank topology remains available to explicit API clients.
-- Exposes a documented HTTP/WebSocket API for custom integrations, station dashboards, Node-RED flows, and future Thetis-style gauge work.
-- Ships a bootstrappable Node-RED dashboard example.
-- Includes Raspberry Pi/systemd install notes and a release build helper.
+- For developers: provides a documented HTTP/WebSocket API, a way for other programs to read amp readings and send controls, with live updates. It can support custom station dashboards and future gauges in Thetis, the radio-control software.
+- Includes an example dashboard for Node-RED, a tool that lets you connect devices and automate tasks by joining blocks on screen.
+- Includes Windows installation and Raspberry Pi/Linux service setup instructions, plus a release build helper.
+
+More guides:
 
 - [Windows x64 installation](docs/INSTALL_WINDOWS.md)
 - [Watch layouts and kiosk displays](docs/UI.md)
 
-## What you need
+## Reference
 
-- An SPE Expert amplifier. Development and fan-control hardware testing use a First Series Expert 1.3K-FA. Users have also reported the server working on Expert 1.5K-FA and 2K-FA amplifiers; one 2K-FA installation uses the confirmed 57600 troubleshooting fallback.
-- A Raspberry Pi or other small Linux computer near the amp.
-- A USB cable from that computer to the amp's built-in USB Type-B control port. Do not use the separate CAT radio serial ports for Expert Amp Server.
-- A trusted station LAN so your browser, Node-RED host, logger, or radio-control computer can reach the server.
+The sections below cover the other layouts, network safety, development, the API, and optional integrations. You do not need them to install and open the dashboard.
 
-One practical setup is an Apache Labs ANAN G2 / G2 Ultra with its internal Raspberry Pi Compute Module connected directly to the amp over USB. If you use Saturn/p2app remotely, see also the related p2app SPE CAT work for feeding band/frequency/TX state to the amp from the radio side.
+### Screenshots
 
-## Screenshots
+#### Front Panel
 
-### Front Panel
+The Front Panel layout is shown at the top of this page.
 
-![Front Panel layout](docs/reference/screens/watch-panel/front-panel-default.png)
-
-### Operator
+#### Operator
 
 ![Operator layout](docs/reference/screens/watch-operator/operator-default.png)
 
-### Compact Operator
+#### Compact Operator
 
 ![Compact Operator layout with LCD hidden](docs/reference/screens/watch-operator/operator-narrow-lcd-hidden.png)
 
-### Node-RED dashboard example
+#### Node-RED dashboard example
 
 ![Node-RED dashboard example](docs/reference/screens/node-red/node-red-dashboard-650-display-open-operate.png)
 
-## Network and safety model
+### Network and safety model
 
 Expert Amp Server is a trusted-LAN station appliance. The default listen address `:8088` intentionally accepts connections from other machines on the local network because the normal setup is a radio-side Pi serving a browser, logger, Node-RED instance, or radio-control PC elsewhere on the same LAN.
 
@@ -53,7 +103,9 @@ Do not expose it directly to the public internet. The HTTP API includes state-ch
 
 This software controls RF hardware. It is believed to match the documented and observed transport behavior, but you are responsible for deciding whether it is appropriate for your station and amplifier.
 
-## Quick start for local development
+### Quick start for local development
+
+One practical radio-side setup is an Apache Labs ANAN G2 / G2 Ultra with its internal Raspberry Pi Compute Module connected directly to the amp over USB. If you use Saturn/p2app remotely, see also the related p2app SPE CAT work for feeding band/frequency/TX state to the amp from the radio side.
 
 ```bash
 git clone https://github.com/FtlC-ian/expert-amp-server.git
@@ -73,12 +125,12 @@ For network serial, see the install guide's [SPE-LAN-UNIT firmware evidence and 
 
 Third Series Expert 2K-FA production fan control additionally requires the operator-declared actual `fanPolicyFirmwareVersion` setting to equal `Rel.26_03_24_A` or `Rel.08_06_26_A` exactly. Status polling does not attest firmware, so empty, mistyped, case-variant, or other values advertise no supported modes and remain blocked before any amplifier command.
 
-### Raw serial-over-TCP passthrough (optional, off by default)
+#### Raw serial-over-TCP passthrough (optional, off by default)
 
 `rawPassthroughEnabled` exposes the amplifier's serial link on
 `rawPassthroughListenAddress` (default `:7388`, matching the SPE-LAN-UNIT's own
-virtual COM port) so a single external client — such as SPE Expert Controller
-over TCP/IP — can drive the amplifier through the machine already running this
+virtual COM port) so a single external client, such as SPE Expert Controller
+over TCP/IP, can drive the amplifier through the machine already running this
 server, with no second cable.
 
 **It requires a configured `serialPort` and a `pollingMode` other than `off`.**
@@ -86,9 +138,9 @@ Passthrough leases the serial source, and no serial source is created while
 polling is off, so the two settings contradict each other: `POST
 /api/v1/settings` refuses the combination with HTTP 400 rather than saving a
 configuration that asks for passthrough and reports it unavailable. A
-configuration already on disk still starts — a conflict you can fix with one
+configuration already on disk still starts. A conflict you can fix with one
 request should not stop the server and take overtemperature standby down with
-it — and `GET /api/v1/raw-passthrough` says in `note` which setting won.
+it. `GET /api/v1/raw-passthrough` says in `note` which setting won.
 
 The amplifier tolerates one serial master, so this is an exclusive lease. While
 a client is connected the server stops its own polling and refuses its own
@@ -100,7 +152,7 @@ session is refused while one is armed.** If automatic fan control or
 overtemperature standby is armed, a connecting client is refused: the server
 closes the connection without sending a byte, so the client sees a clean EOF (or
 `ECONNRESET` if it wrote first) and some clients show only a retry spinner. The
-reason is not delivered on the raw socket — that socket carries the amplifier's
+reason is not delivered on the raw socket: that socket carries the amplifier's
 stream and nothing else. Read it from the server log or
 `GET /api/v1/raw-passthrough`, which names each control to disarm. Nothing is
 silently suspended and nothing is automatically restored afterwards. Choosing
@@ -127,14 +179,14 @@ status, telemetry keeps updating. That state is labelled
 when the client stops polling, and is never accepted as authority to actuate the
 amplifier. The server injects no bytes of its own while the lease is held.
 
-A client that never polls `0x90` is normal — Expert Controller Plus reads the
+A client that never polls `0x90` is normal. Expert Controller Plus reads the
 display and nothing else, in receive and under transmit alike. In that case
 there is no tapped status to show, so canonical status reports display-derived
 state alone for the session: the pre-lease status-poll reading is dropped as the
 lease begins rather than served as though something were still refreshing it.
 
 What that looks like in practice depends on the field. Values the amplifier also
-prints on its LCD — temperature, output level, SWR, TX — keep being reported,
+prints on its LCD (temperature, output level, SWR, TX) keep being reported,
 because the display tap is still decoding them, but they arrive as
 `provenance: "display-frame"` with display-derived confidence rather than as a
 status poll. Values only the status reply carries, such as the protocol band
@@ -149,13 +201,13 @@ model/session, and action-specific evidence.
 A client that does ask for `0x90` gets its reply reported as
 `provenance: "passthrough-tap"`, but only while it keeps asking. Nothing obliges
 it to, so a tap that stops being refreshed expires back to display-derived state
-rather than outranking newer display telemetry indefinitely — the same place a
+rather than outranking newer display telemetry indefinitely. This is the same place a
 lease that never tapped anything starts from.
 
 Check `GET /api/v1/raw-passthrough`: it reports `blockedByArmedControls` when a
 session would be refused, `tapFresh` for display freshness, and
 `automaticControlsAvailable`, which reports whether the server owns the serial
-port — false for the lifetime of a lease, true when no client is connected. It
+port: false for the lifetime of a lease, true when no client is connected. It
 does not report whether a control is armed; `armedControls` does that.
 `blockedByArmedControls` is empty with the opt-in on. While leased,
 `pausedForLease` names the armed controls that cannot act, even if the option is
@@ -165,7 +217,7 @@ The list is omitted when empty, including after disconnect.
 `listenerAvailable` reports whether the TCP listener actually bound. `enabled`
 means configured *and* running, so a listener that failed to bind reports
 `enabled: false` alongside `listenerAvailable: false`, with the bind error in
-`note` — that pair is what tells a passthrough that could not start from one you
+`note`. That pair is what tells a passthrough that could not start from one you
 turned off.
 
 Arming automatic fan control or overtemperature standby is refused with HTTP 409
@@ -176,7 +228,7 @@ are reported as paused until disconnect. Disarming is always allowed.
 `rawPassthroughListenAddress` take effect on restart, because the listener is
 built from the startup configuration.
 
-### Optional raw client idle timeout
+#### Optional raw client idle timeout
 
 `rawPassthroughClientIdleTimeoutSeconds` defaults to `0` (disabled). Set an integer
 from `3` through `86400` to close a lease after that many seconds without bytes
@@ -190,7 +242,7 @@ restores control authority. `GET /api/v1/raw-passthrough` reports the configured
 `lastReleaseReason`, including `client-idle-timeout`. The reason is in-memory,
 retained until the next release, and resets on restart.
 
-## API highlights
+### API highlights
 
 Canonical API routes live under `/api/v1/...`.
 
@@ -214,7 +266,7 @@ The app also serves:
 - status websocket at `/api/v1/status/ws`
 - display invalidation websocket at `/api/v1/display/ws`
 
-## Fan cooling and temperature safety
+### Fan cooling and temperature safety
 
 Manual Fan Boost, Fan Normal, Fan Auto, and Verify controls use a display-verified transaction instead of a blind button macro. The controller temporarily enters STANDBY when necessary, pauses all menu writes during TX, verifies each expected LCD screen, saves the setting, and restores OPERATE only when it owned that transition. A timed Fan Boost begins its timer only after CONTEST mode is verified.
 
@@ -230,7 +282,7 @@ Important upgrade note: the amplifier status protocol sends temperature numbers 
 
 SPE documents a maximum rate of `115200` with automatic adaptation to lower speeds, so that remains the server default. One field-tested 2K-FA installation only communicated reliably at `57600`; use that as a troubleshooting fallback, not as a model-wide requirement.
 
-### Display-only temperature judgement
+#### Display-only temperature judgement
 
 For spoken or visual watchers, `/api/v1/status` and `/api/v1/status/ws` include
 `displayTemperatureWarning`. Its `state` is `normal`, `warning`, or `trip`, using
@@ -244,7 +296,7 @@ action, and it never latches or uses the safety reset threshold. Settings change
 apply live. Watch `pausedForLease` alongside it to announce which saved armed
 controls are currently paused; an absent or empty list means none are paused.
 
-## Menu Debug & Reporting
+### Menu Debug & Reporting
 
 The advanced Menu Debug wizard is disabled by default and intended for supervised compatibility testing. Arming requires the exact acknowledgement, fresh protocol STANDBY/RX, a checksum-valid STANDBY home display, inactive fan control, disarmed overtemperature standby, and an exclusive actuation lease. The built-in wizard requests only the fan capability, so successful fan verification finalizes its report without silently continuing into separate bank discovery; API clients may still request bank topology explicitly. One guarded start runs discovery and the frozen apply plan automatically, but every command still receives one authorization and waits for newer matching display evidence before the next command. The wizard pauses for physical candidate confirmation, restores automatically only after a positive answer, then pauses again for physical restored confirmation. A serial reconnect or an observed change to a different identified model invalidates the entire active session and discards all report evidence, so different hardware cannot continue or relabel it.
 
@@ -256,11 +308,12 @@ For unfamiliar layouts, discovery may enter an exact highlighted fan candidate o
 
 `menu-report.v2` reports can be previewed and downloaded locally. They include normalized rows and exact raw 8x40 character/attribute grids for hardware receipts. Ordinary failure, abort, and expiry retain an explicitly incomplete diagnostic report; reconnect or model change still invalidates report access. Incomplete reports cannot be uploaded. Completed-report upload requires explicit consent and defaults to the public receive-only collector at `https://expert-amp-menu-reports.sociallabs.workers.dev/v1/menu-reports`, so testers do not need to configure an internal endpoint. Override it with `-menu-report-collector-url` or `EXPERT_AMP_MENU_REPORT_COLLECTOR_URL` for development or self-hosting; pass an empty command-line value to disable uploads. Common IP, URL, email, callsign, and serial-device patterns are redacted, session tokens are omitted, and operators must review the local preview before consenting to upload.
 
-## Documentation
+### Documentation
 
 Start here:
 
 - [Raspberry Pi install guide](docs/INSTALL_PI.md)
+- [Windows installation guide](docs/INSTALL_WINDOWS.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Display accessibility and passive capture](docs/DISPLAY_ACCESSIBILITY.md)
 - [Protocol notes](docs/PROTOCOL.md)
@@ -269,7 +322,7 @@ Start here:
 - [Release readiness checklist](docs/release/READINESS.md)
 - [Changelog](CHANGELOG.md)
 
-## Build release artifacts
+### Build release artifacts
 
 ```bash
 VERSION=v0.5.2 CHANNEL=release packaging/scripts/build-release.sh
