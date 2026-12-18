@@ -59,8 +59,11 @@ create **Developer ID Application** (not Apple Distribution or Developer ID
 Installer), upload `developer-id.csr` and save the downloaded certificate here
 as `developer-id.cer`. Use the Account Holder role if required. Check the
 subject, team, issuer and validity dates. Ensure the corresponding Developer ID
-intermediate is trusted on the runner; if needed include the matching PEM from
-[Apple PKI](https://www.apple.com/certificateauthority/) via `-certfile` when exporting.
+intermediate is included in the bundle: download `DeveloperIDG2CA.cer` from
+[Apple PKI](https://www.apple.com/certificateauthority/), convert it with
+`/usr/bin/openssl x509 -inform DER -in DeveloperIDG2CA.cer -out developer-id-ca.pem`
+into this folder, and confirm its Subject Key Identifier equals the certificate's
+Authority Key Identifier (current Developer ID certificates are issued by G2).
 
 Use `/usr/bin/openssl` (Apple LibreSSL) for PKCS#12. Homebrew OpenSSL 3+
 may require `-legacy` to avoid a MAC verification failure on import. Do not
@@ -81,12 +84,15 @@ openssl x509 -in developer-id.pem -noout -subject -issuer -dates
   trap 'security delete-keychain "$kc" >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
   pass=$(/usr/bin/openssl rand -hex 32)
   bundle=$(printf '%s\n' "$pass" | /usr/bin/openssl pkcs12 -export -inkey developer-id.key \
-    -in developer-id.pem -passout stdin | base64 | tr -d '\r\n')
+    -in developer-id.pem -certfile developer-id-ca.pem -passout stdin | base64 | tr -d '\r\n')
   security create-keychain -p "$pass" "$kc"
   security unlock-keychain -p "$pass" "$kc"
-  printf '%s' "$bundle" | base64 -D | security import /dev/stdin -f pkcs12 \
-    -k "$kc" -P "$pass" -T /usr/bin/codesign
-  security find-identity -v -p codesigning "$kc" | grep '"Developer ID Application: '
+  printf '%s' "$bundle" | base64 -D > "$tmp/bundle.p12"
+  security import "$tmp/bundle.p12" -f pkcs12 -k "$kc" -P "$pass" -T /usr/bin/codesign
+  rm -f "$tmp/bundle.p12"
+  # Without -v: strict validation needs the keychain in the search list (the
+  # workflow adds it on the ephemeral runner). Presence of the identity is the check.
+  security find-identity -p codesigning "$kc" | grep '"Developer ID Application: '
   printf '%s' "$bundle" | gh secret set MACOS_DEVELOPER_ID_P12_BASE64 --env release --repo "$repo"
   unset bundle
   printf '%s' "$pass" | gh secret set MACOS_DEVELOPER_ID_P12_PASSWORD --env release --repo "$repo"
