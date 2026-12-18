@@ -1,0 +1,410 @@
+
+    :root {
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f140f;
+      color: #dfe8df;
+    }
+    body {
+      margin: 0;
+      background: #0f140f;
+      color: #dfe8df;
+    }
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 24px 16px 56px;
+    }
+
+    /* ── Header ── */
+    .page-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .page-header h1 {
+      margin: 0;
+      font-size: 1.4rem;
+      font-weight: 600;
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .header-sub {
+      color: #7a917a;
+      font-size: 0.8rem;
+    }
+
+    /* ── Tab navigation ── */
+    .tab-nav {
+      display: flex;
+      gap: 0;
+      margin-bottom: 18px;
+      border-bottom: 1px solid #283328;
+    }
+    .tab-btn {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: #7a917a;
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 500;
+      padding: 7px 16px 9px;
+      cursor: pointer;
+      letter-spacing: 0.02em;
+      margin-bottom: -1px;
+      border-radius: 4px 4px 0 0;
+      transition: color 0.1s;
+    }
+    .tab-btn:hover { color: #c0d8c0; }
+    .tab-btn.active {
+      color: #d6f5d6;
+      border-bottom-color: #4a8a4a;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+    .visually-hidden {
+      position: absolute !important;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* ── Settings page layout ── */
+    .settings-card {
+      background: #171f17;
+      border: 1px solid #283328;
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+    }
+    .settings-card-title {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #7a917a;
+      margin: 0 0 14px;
+    }
+    .settings-section {
+      display: grid;
+      gap: 12px;
+    }
+    .settings-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 14px;
+      align-items: center;
+    }
+    @media (max-width: 560px) {
+      .settings-row { grid-template-columns: 1fr; }
+    }
+    .settings-label {
+      font-size: 0.82rem;
+      color: #b9c5b9;
+      user-select: none;
+    }
+    .settings-hint {
+      font-size: 0.75rem;
+      color: #556855;
+      margin: 0;
+      grid-column: 1 / -1;
+      line-height: 1.5;
+    }
+    .settings-hint code {
+      font-family: ui-monospace, monospace;
+      font-size: 0.72rem;
+      color: #6a8a6a;
+    }
+    .settings-input {
+      background: #0f140f;
+      color: #f3f8f3;
+      border: 1px solid #364436;
+      border-radius: 7px;
+      padding: 7px 10px;
+      font: inherit;
+      font-size: 0.85rem;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .settings-input:focus {
+      outline: none;
+      border-color: #4a8a4a;
+    }
+    .settings-checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .settings-checkbox-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #4a8a4a;
+      cursor: pointer;
+    }
+    .settings-checkbox-label {
+      font-size: 0.82rem;
+      color: #b9c5b9;
+      cursor: pointer;
+      user-select: none;
+    }
+    .settings-divider {
+      border: none;
+      border-top: 1px solid #223022;
+      margin: 4px 0;
+    }
+    .settings-action-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+    .settings-save-btn {
+      background: #284a2c;
+      color: #f3f8f3;
+      border: 1px solid #364436;
+      border-radius: 7px;
+      padding: 8px 18px;
+      font: inherit;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .settings-save-btn:hover { background: #326238; }
+    .settings-status {
+      font-size: 0.82rem;
+      color: #7a917a;
+      min-height: 1.2em;
+    }
+    .settings-status.ok  { color: #7ac97a; }
+    .settings-status.err { color: #c97a7a; }
+    .settings-runtime {
+      background: #0f140f;
+      border: 1px solid #283628;
+      border-radius: 7px;
+      color: #93a693;
+      font-family: ui-monospace, monospace;
+      font-size: 0.74rem;
+      line-height: 1.5;
+      padding: 9px 11px;
+      white-space: pre-wrap;
+    }
+    .local-badge {
+      display: inline-block;
+      font-size: 0.65rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #5a7a5a;
+      background: #1a2a1a;
+      border: 1px solid #2a4a2a;
+      border-radius: 4px;
+      padding: 1px 5px;
+      vertical-align: middle;
+      margin-left: 6px;
+    }
+    .needs-restart-note {
+      font-size: 0.75rem;
+      color: #5a7a5a;
+      margin: 0;
+      line-height: 1.5;
+    }
+    .serial-port-wrapper {
+      display: flex;
+      gap: 6px;
+    }
+    .serial-port-wrapper input { flex: 1; }
+    .serial-port-wrapper select {
+      background: #0f140f;
+      color: #f3f8f3;
+      border: 1px solid #364436;
+      border-radius: 7px;
+      padding: 7px 8px;
+      font: inherit;
+      font-size: 0.8rem;
+      max-width: 130px;
+    }
+    .advanced-toggle {
+      background: none;
+      border: none;
+      color: #5a7a5a;
+      font: inherit;
+      font-size: 0.78rem;
+      cursor: pointer;
+      padding: 0;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .advanced-toggle:hover { color: #8aaa8a; }
+    #advanced-serial-body { display: none; margin-top: 10px; }
+    #advanced-serial-body.open { display: block; }
+    #menu-debug-body { display: none; margin-top: 14px; }
+    #menu-debug-body.open { display: block; }
+    .menu-debug-plan {
+      margin: 0;
+      padding-left: 20px;
+      color: #93a693;
+      font-size: 0.8rem;
+      line-height: 1.6;
+    }
+    .menu-debug-step {
+      border-left: 3px solid #364436;
+      padding-left: 12px;
+    }
+    .menu-debug-step-title {
+      color: #d6e3d6;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin: 0;
+    }
+    .menu-debug-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .menu-debug-actions .settings-save-btn[disabled] {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+    .menu-debug-abort {
+      background: transparent;
+      color: #c99a9a;
+      border-color: #694444;
+    }
+    .menu-debug-abort:hover { background: #382222; }
+    .menu-debug-report {
+      max-height: 320px;
+      overflow: auto;
+    }
+    #menu-debug-card[hidden] { display: none; }
+
+    /* ── Generic cards ── */
+    .card {
+      background: #171f17;
+      border: 1px solid #283328;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-top: 14px;
+    }
+    .card-title {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #7a917a;
+      margin: 0 0 10px;
+    }
+
+    /* ── Source / seq badges ── */
+    .source-tag {
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 20px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .source-live    { background: #1c3a20; color: #7ac97a; }
+    .source-fixture { background: #2a2a18; color: #a0a050; }
+    .source-stub    { background: #1e1e28; color: #7070a0; }
+    .source-unknown { background: #1e1e1e; color: #606060; }
+    .seq-badge {
+      font-size: 0.72rem;
+      color: #4a604a;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ── Action feedback ── */
+    .action-feedback {
+      font-size: 0.8rem;
+      min-height: 1.2em;
+      margin-top: 10px;
+    }
+    .action-feedback.ok   { color: #7ac97a; }
+    .action-feedback.err  { color: #c97a7a; }
+    .action-feedback.info { color: #7a917a; }
+
+    /* ── Setup card ── */
+    .setup-card {
+      background: #171f17;
+      border: 1px solid #283328;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-top: 14px;
+    }
+    form {
+      display: grid;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    label { display: grid; gap: 5px; }
+    .label { font-size: 0.82rem; color: #7a917a; }
+    input, select {
+      background: #0f140f;
+      color: #f3f8f3;
+      border: 1px solid #364436;
+      border-radius: 7px;
+      padding: 8px 11px;
+      font: inherit;
+    }
+    button.submit {
+      background: #284a2c;
+      color: #f3f8f3;
+      border: 1px solid #364436;
+      border-radius: 7px;
+      padding: 8px 16px;
+      font: inherit;
+      cursor: pointer;
+      width: fit-content;
+    }
+    button.submit:hover { background: #326238; }
+    .hidden  { display: none; }
+    .success { border-color: #3b7a45; }
+    p  { line-height: 1.5; color: #b9c5b9; margin: 6px 0 0; }
+    small { color: #7a917a; font-size: 0.8rem; }
+
+    /* ── API reference ── */
+    details summary {
+      cursor: pointer;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #7a917a;
+      user-select: none;
+      list-style: none;
+      padding: 2px 0;
+    }
+    details summary::-webkit-details-marker { display: none; }
+    details summary::before {
+      content: '▶ ';
+      font-size: 0.6rem;
+      vertical-align: middle;
+    }
+    details[open] summary::before { content: '▼ '; }
+    .api-list { display: grid; gap: 5px; margin-top: 10px; }
+    .api-row  {
+      display: flex;
+      gap: 10px;
+      align-items: baseline;
+      flex-wrap: wrap;
+    }
+    .api-path {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      color: #d6f5d6;
+      word-break: break-all;
+    }
+    .api-desc { font-size: 0.75rem; color: #7a917a; }

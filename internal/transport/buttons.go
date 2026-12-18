@@ -3,12 +3,15 @@ package transport
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 	"time"
 
 	"github.com/FtlC-ian/expert-amp-server/internal/api"
 	"github.com/FtlC-ian/expert-amp-server/internal/serial"
+	goserial "go.bug.st/serial"
 )
 
 const DefaultButtonTimeout = 1500 * time.Millisecond
@@ -230,6 +233,9 @@ func NewLocalWakeTransport(portName string, baudRate int, opener serial.PortOpen
 	}
 	if timeout <= 0 {
 		timeout = DefaultButtonTimeout
+		if runtime.GOOS == "windows" {
+			timeout = 3 * time.Second
+		}
 	}
 	if opener == nil {
 		opener = serial.OpenRealPort{}
@@ -329,7 +335,11 @@ func runWake(ctx context.Context, opener serial.PortOpener, portName string, bau
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("wake canceled: %w", err)
 	}
-	port, err := opener.Open(portName, baudRate)
+	attempts := 1
+	if runtime.GOOS == "windows" {
+		attempts = 10
+	}
+	port, err := openWakePort(ctx, opener, portName, baudRate, attempts, 150*time.Millisecond)
 	if err != nil {
 		return fmt.Errorf("open wake transport on %s: %w", portName, err)
 	}
@@ -353,4 +363,31 @@ func runWake(ctx context.Context, opener serial.PortOpener, portName string, bau
 		return err
 	}
 	return nil
+}
+
+func openWakePort(ctx context.Context, opener serial.PortOpener, portName string, baudRate, attempts int, delay time.Duration) (serial.Port, error) {
+	for attempt := 1; ; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		port, err := opener.Open(portName, baudRate)
+		if err == nil {
+			return port, nil
+		}
+		if attempt >= attempts || !retryableWakeOpen(err) {
+			return nil, err
+		}
+		if err := sleepWithContext(ctx, delay); err != nil {
+			return nil, err
+		}
+	}
+}
+
+func retryableWakeOpen(err error) bool {
+	var portErr *goserial.PortError
+	if errors.As(err, &portErr) {
+		return portErr.Code() == goserial.PortBusy || portErr.Code() == goserial.PermissionDenied
+	}
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "busy") || strings.Contains(message, "access denied") || strings.Contains(message, "permission denied")
 }

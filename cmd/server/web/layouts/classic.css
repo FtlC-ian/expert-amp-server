@@ -1,0 +1,120 @@
+.skin-classic {
+      --plate-hi: #262826;
+      --plate-lo: #111211;
+      --engrave: #c9b98f;
+      --engrave-dim: #7d7257;
+      --face-hi: #fff4d2;
+      --face-mid: #f3d58f;
+      --face-lo: #b8833a;
+      --ink: #2a1d0e;
+      --redline: #b3261e;
+      --needle: #1b130a;
+      --nixie: #ff9a3c;
+      --nixie-glow: rgba(255, 110, 20, 0.55);
+    }
+:root.night .skin-classic {
+      --plate-hi: #140b0a;
+      --plate-lo: #080404;
+      --engrave: #9c4a3e;
+      --engrave-dim: #5a2a24;
+      --face-hi: #6e2418;
+      --face-mid: #4a160f;
+      --face-lo: #240a07;
+      --ink: #ff8a70;
+      --redline: #ff4a3a;
+      --needle: #ffb09a;
+      --nixie: #ff5a3c;
+      --nixie-glow: rgba(255, 60, 30, 0.45);
+    }
+.skin-classic {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+      gap: 14px;
+      padding: 18px 22px;
+      background:
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 3px),
+        linear-gradient(180deg, var(--plate-hi), var(--plate-lo));
+      color: var(--engrave);
+    }
+.skin-classic .engrave {
+      font-family: "Futura", "Avenir Next", "Gill Sans", var(--font);
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      color: var(--engrave);
+      text-shadow: 0 -1px 0 rgba(0,0,0,0.8), 0 1px 0 rgba(255,255,255,0.06);
+    }
+.skin-classic header {
+      display: flex;
+      align-items: center;
+      gap: 26px;
+      padding: 4px 6px 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      box-shadow: 0 1px 0 rgba(0,0,0,0.6);
+    }
+.skin-classic .brand { font-size: 20px; font-weight: 600; margin-right: auto; }
+.skin-classic .brand small { display: block; font-size: 11px; color: var(--engrave-dim); letter-spacing: 0.3em; margin-top: 2px; }
+.skin-classic .sel { text-align: center; font-size: 11px; color: var(--engrave-dim); }
+.skin-classic .sel b { display: block; font-size: 17px; color: var(--engrave); margin-top: 3px; letter-spacing: 0.08em; }
+.skin-classic .jewel { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 10px; }
+.skin-classic .jewel i {
+      width: 22px; height: 22px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #5a5a55, #1c1c1a 70%);
+      box-shadow: inset 0 0 0 2px #0b0b0a, 0 0 0 3px #3a3a36, 0 0 0 4px #0b0b0a;
+    }
+.skin-classic .jewel.on i { box-shadow: inset 0 0 0 2px #0b0b0a, 0 0 0 3px #3a3a36, 0 0 0 4px #0b0b0a, 0 0 16px 3px var(--glow); }
+.skin-classic .jewel.green.on i { --glow: rgba(120, 230, 120, 0.6); background: radial-gradient(circle at 35% 30%, #eaffd8, #4fc04a 45%, #1d5a1b 85%); }
+.skin-classic .jewel.red.on i { --glow: rgba(255, 70, 50, 0.7); background: radial-gradient(circle at 35% 30%, #ffe2d8, #ff3b24 45%, #6a0f06 85%); }
+.skin-classic .jewel.amber.on i { --glow: rgba(255, 170, 40, 0.65); background: radial-gradient(circle at 35% 30%, #fff1cc, #ffaa1f 45%, #6b3a05 85%); }
+:root.night .skin-classic .jewel i { filter: brightness(0.5) saturate(0.7); }
+:root.night .skin-classic .glass { opacity: 0.25; }
+.skin-classic .meters {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: min(100%, 640px);
+      justify-self: center;
+      grid-template-rows: repeat(2, 1fr);
+      gap: 18px;
+      min-height: 0;
+    }
+.skin-classic .meter { display: flex; align-items: center; justify-content: center; min-height: 0; }
+.skin-classic .meter svg { height: 100%; max-width: 100%; display: block; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.55)); }
+.skin-classic .m-lbl { fill: var(--ink); font: 500 15px "Georgia", "Times New Roman", serif; text-anchor: middle; }
+.skin-classic .m-title { fill: var(--ink); font: 600 22px "Futura", "Avenir Next", var(--font); letter-spacing: 0.22em; text-anchor: middle; }
+.skin-classic .m-sub { fill: var(--ink); opacity: 0.55; font: 500 10px "Futura", "Avenir Next", var(--font); letter-spacing: 0.35em; text-anchor: middle; }
+.skin-classic .m-read { fill: var(--nixie); font: 600 15px var(--mono); text-anchor: middle; letter-spacing: 0.08em; }
+.skin-classic .m-tick { stroke: var(--ink); }
+.skin-classic .m-red { stroke: var(--redline); }
+.skin-classic footer {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255,255,255,0.05);
+      box-shadow: inset 0 1px 0 rgba(0,0,0,0.6);
+    }
+.skin-classic .nixie { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 10px; }
+.skin-classic .nixie b {
+      font-family: var(--mono);
+      font-size: 30px;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      padding: 2px 14px;
+      border-radius: 8px;
+      color: var(--nixie);
+      text-shadow: 0 0 4px var(--nixie), 0 0 12px var(--nixie-glow), 0 0 24px var(--nixie-glow);
+      background:
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0 1px, transparent 1px 4px),
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0 1px, transparent 1px 4px),
+        radial-gradient(ellipse at 50% 60%, #2a1408, #0d0805 75%);
+      box-shadow: inset 0 0 10px rgba(0,0,0,0.9), 0 0 0 1px #3a3a36;
+    }
+.skin-classic .nixie b.lvl-warn { --nixie: #ffd23c; --nixie-glow: rgba(255, 200, 40, 0.55); }
+.skin-classic .nixie b.lvl-alarm { --nixie: #ff4a2a; --nixie-glow: rgba(255, 50, 20, 0.7); }
+
+   .skin-classic {height:600px;margin-top:16px;}
+body.kiosk .skin-classic {margin-top:0;}
+
+@media(max-width:700px){.skin-classic {height:auto;min-height:600px;}
+ .skin-classic .top,.skin-classic header {flex-wrap:wrap;}
+ .skin-classic .row b {font-size:28px;}
+ }

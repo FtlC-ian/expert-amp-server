@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Expert Amp">
+  <meta name="theme-color" content="#0f140f">
+  <link rel="manifest" href="/web/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/web/icon-192.png">
+  <link rel="stylesheet" href="/web/dashboard.css">
+  <link rel="stylesheet" href="/web/layouts/classic.css">
+  <link rel="stylesheet" href="/web/layouts/glance.css">
+  <link rel="stylesheet" href="/web/layouts/strip.css">
+  <title>Expert Amp</title>
+  <link rel="stylesheet" href="/web/shared.css">
+<link rel="stylesheet" href="/web/layouts/operator.css">
+<link rel="stylesheet" href="/web/layouts/panel.css">
+</head>
+<body>
+  <main class="wrap">
+
+    <!-- Page header -->
+    <div class="page-header">
+      <h1 id="page-title">Expert Amp</h1>
+      <div class="header-right">
+        <span class="header-sub" id="header-model">SPE Expert</span>
+        <span id="source-badge" class="source-tag source-unknown">–</span>
+        <span id="seq-badge" class="seq-badge"></span>
+      </div>
+    </div>
+
+    <!-- Tab navigation -->
+    <nav class="tab-nav" aria-label="Primary">
+      <button class="tab-btn active" id="tab-watch" type="button" aria-controls="view-watch" aria-current="page" onclick="switchTab('watch')">Watch</button>
+      <button class="tab-btn" id="tab-settings" type="button" aria-controls="view-settings" onclick="switchTab('settings')">Settings</button>
+    </nav>
+
+    <!-- ==================================================
+         WATCH view
+    ================================================== -->
+    <div class="view active" id="view-watch" aria-labelledby="watch-heading">
+    <h2 class="visually-hidden" id="watch-heading">Watch</h2>
+
+    <!-- First-run setup (shown when serial port not configured) -->
+    <div id="setup" class="setup-card hidden">
+      <strong>First-run setup needed.</strong>
+      <p>Serial port is not configured. <a href="#" onclick="switchTab('settings'); return false;" style="color:#7ac97a">Open Settings</a> to set the serial port and save the connection config.</p>
+      <small id="setup-status"></small>
+    </div>
+
+    <div class="watch-layouts">
+      <div id="layout-panel" data-layout-root="panel"></div>
+      <div id="layout-operator" class="hidden" data-layout-root="operator"></div>
+    </div>
+
+<div id="layout-classic" class="hidden" data-layout-root="classic"></div>
+<!-- layout:classic -->
+<div id="layout-glance" class="hidden" data-layout-root="glance"></div>
+<!-- layout:glance -->
+<div id="layout-strip" class="hidden" data-layout-root="strip"></div>
+<!-- layout:strip -->
+<!-- layout:panel -->
+
+<!-- layout:operator -->
+
+    </div><!-- /view-watch -->
+
+    <!-- ==================================================
+         SETTINGS view
+    ================================================== -->
+    <div class="view" id="view-settings" aria-labelledby="settings-heading">
+      <h2 class="visually-hidden" id="settings-heading">Settings</h2>
+
+      <!-- Display Preferences (browser-local) -->
+      <div class="settings-card">
+        <h3 class="settings-card-title">Display Preferences</h3>
+        <p class="needs-restart-note">These preferences are stored in your browser only. They do not affect the server.</p>
+
+        <div class="settings-section" style="margin-top:14px;">
+
+          <div class="settings-row">
+            <label class="settings-label" for="s-layout">Watch layout <span class="local-badge">browser only</span></label>
+            <select id="s-layout" class="settings-input">
+              <option value="panel">Front Panel (default)</option>
+              <option value="operator">Operator</option>
+<option value="classic">Classic (display only)</option>
+<option value="glance">Glance (display only)</option>
+<option value="strip">Strip (display only)</option>
+
+            </select>
+          </div>
+
+          <div class="settings-checkbox-row"><input type="checkbox" id="s-night"><label class="settings-checkbox-label" for="s-night">Night mode (dim red, browser only)</label></div>
+          <div class="settings-row">
+            <label class="settings-label" for="s-scale">Display scale <span class="local-badge">browser only</span></label>
+            <select id="s-scale" class="settings-input">
+              <option value="1">1×</option>
+              <option value="2">2×</option>
+              <option value="3">3×</option>
+              <option value="4" selected>4×</option>
+              <option value="5">5×</option>
+              <option value="6">6×</option>
+            </select>
+          </div>
+
+          <div class="settings-row">
+            <label class="settings-label" for="s-lcd-polarity">LCD polarity <span class="local-badge">browser only</span></label>
+            <select id="s-lcd-polarity" class="settings-input">
+              <option value="normal">Inverted (white-on-black)</option>
+              <option value="inverted">LCD Native (black-on-white)</option>
+            </select>
+          </div>
+          <p class="settings-hint">The server renders white-on-black matching the real amp display. “Inverted” is the default. “LCD Native” flips the display image in your browser only via CSS filter. It does not affect the server or any API consumers.</p>
+
+        </div>
+
+        <div class="settings-action-row">
+          <button class="settings-save-btn" id="save-display-prefs">Save Display Preferences</button>
+          <span class="settings-status" id="display-prefs-status"></span>
+        </div>
+      </div>
+
+      <!-- Connection Settings (server config) -->
+      <div class="settings-card">
+        <h3 class="settings-card-title">Connection</h3>
+        <p class="needs-restart-note">Saved to the server config file. Serial port, listen address, polling mode, and poll interval require a server restart to take effect.</p>
+
+        <div class="settings-section" style="margin-top:14px;">
+
+          <div class="settings-row">
+            <label class="settings-label" for="s-serial-port">Serial port</label>
+            <div class="serial-port-wrapper">
+              <input id="s-serial-port" class="settings-input" type="text" placeholder="/dev/ttyUSB0 or COM3" autocomplete="off">
+              <select id="s-serial-port-picker" title="Pick from detected ports">
+                <option value="">detect…</option>
+              </select>
+            </div>
+          </div>
+          <p class="settings-hint">The picker enumerates ports the server can see. Select one to fill the field, then save.</p>
+
+          <div class="settings-row">
+            <label class="settings-label" for="s-listen-address">Listen address</label>
+            <input id="s-listen-address" class="settings-input" type="text" placeholder=":8088">
+          </div>
+
+          <div class="settings-row">
+            <label class="settings-label" for="s-polling-mode">Polling mode</label>
+            <select id="s-polling-mode" class="settings-input">
+              <option value="both">Both display + status</option>
+              <option value="status">Status only</option>
+              <option value="display">Display only</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+          <p class="settings-hint">Both alternates protocol status at t=0 and display roughly halfway through the same cadence. Status-only is for automation/API consumers; display-only is useful for front-panel/template work; off is mostly diagnostic.</p>
+
+          <div class="settings-row">
+            <label class="settings-label" for="s-poll-interval">Poll interval (ms)</label>
+            <input id="s-poll-interval" class="settings-input" type="number" min="1" value="125">
+          </div>
+          <p class="settings-hint">Unified backend serial polling cadence. In both mode, status and display share this interval instead of running competing clocks.</p>
+
+          <hr class="settings-divider">
+
+          <div class="settings-row">
+            <label class="settings-label" for="s-panel-model-label">Panel model / callsign label</label>
+            <input id="s-panel-model-label" class="settings-input" type="text" maxlength="32" placeholder="auto, 1.5K-FA, N0CALL">
+          </div>
+          <p class="settings-hint">Cosmetic label for the amp-shaped Front Panel corner. Blank uses detected model text. This does not change API status or protocol identity.</p>
+
+          <div class="settings-row">
+            <label class="settings-label" for="s-input-1-label">Input 1 label</label>
+            <input id="s-input-1-label" class="settings-input" type="text" maxlength="32" placeholder="Input 1">
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="s-input-2-label">Input 2 label</label>
+            <input id="s-input-2-label" class="settings-input" type="text" maxlength="32" placeholder="Input 2">
+          </div>
+          <p class="settings-hint">Optional Operator labels for the amp inputs, for example IC-7300, ANAN G2, or Flex. The SPE control action still just cycles the amp input.</p>
+
+          <div class="settings-row">
+            <label class="settings-label" for="s-antenna-1-label">Antenna 1 label</label>
+            <input id="s-antenna-1-label" class="settings-input" type="text" maxlength="32" placeholder="Antenna 1">
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="s-antenna-2-label">Antenna 2 label</label>
+            <input id="s-antenna-2-label" class="settings-input" type="text" maxlength="32" placeholder="Antenna 2">
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="s-antenna-3-label">Antenna 3 label</label>
+            <input id="s-antenna-3-label" class="settings-input" type="text" maxlength="32" placeholder="Antenna 3">
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="s-antenna-4-label">Antenna 4 label</label>
+            <input id="s-antenna-4-label" class="settings-input" type="text" maxlength="32" placeholder="Antenna 4">
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="s-antenna-5-label">Antenna 5 label</label>
+            <input id="s-antenna-5-label" class="settings-input" type="text" maxlength="32" placeholder="Antenna 5">
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="s-antenna-6-label">Antenna 6 label</label>
+            <input id="s-antenna-6-label" class="settings-input" type="text" maxlength="32" placeholder="Antenna 6">
+          </div>
+          <p class="settings-hint">Optional Operator labels for up to six antenna ports. 1.3K-FA and 1.5K-FA commonly expose four antenna ports; 2K-FA models expose six.</p>
+
+        </div>
+
+        <div class="settings-action-row">
+          <button class="settings-save-btn" id="save-connection">Save Connection Settings</button>
+          <button class="settings-save-btn" id="restart-server" type="button">Restart Server</button>
+          <span class="settings-status" id="connection-status"></span>
+        </div>
+        <p class="settings-hint">Restart asks this process to exit cleanly. It only comes back automatically when Expert Amp Server is being run under a supervisor such as systemd, launchd, Docker restart policy, or a similar service wrapper.</p>
+      </div>
+
+      <!-- Safety Monitoring -->
+      <div class="settings-card">
+        <h3 class="settings-card-title">Safety Monitoring</h3>
+        <p class="needs-restart-note">Evaluates protocol-native temperature and SWR readings. Monitoring is observational by default. Active standby requires a separate explicit opt-in and sends one state-gated OPERATE command; it never navigates menus, acts during TX, powers off, retries, or turns the amplifier back on.</p>
+
+        <div class="settings-section" style="margin-top:14px;">
+          <div class="settings-checkbox-row">
+            <input type="checkbox" id="s-safety-monitoring-enabled">
+            <label class="settings-checkbox-label" for="s-safety-monitoring-enabled">Enable safety monitoring</label>
+          </div>
+          <div class="settings-checkbox-row">
+            <input type="checkbox" id="s-overtemperature-standby-armed">
+            <label class="settings-checkbox-label" for="s-overtemperature-standby-armed">Arm one-shot overtemperature standby</label>
+          </div>
+
+          <div class="settings-row">
+            <label class="settings-label" for="s-amplifier-temperature-unit">Amplifier temperature unit</label>
+            <select id="s-amplifier-temperature-unit" class="settings-input">
+              <option value="C">Celsius (°C)</option>
+              <option value="F">Fahrenheit (°F)</option>
+            </select>
+          </div>
+          <p class="settings-hint">Match the temperature unit selected in the amplifier's SET menu. The status protocol sends numbers without a unit. Safety and automatic fan thresholds below always remain Celsius.</p>
+
+          <div class="settings-row">
+            <label class="settings-label" for="s-temperature-warning">Temperature warning (°C)</label>
+            <input id="s-temperature-warning" class="settings-input" type="number" min="0" step="0.1" placeholder="unset">
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="s-temperature-trip">Temperature trip (°C)</label>
+            <input id="s-temperature-trip" class="settings-input" type="number" min="0" step="0.1" placeholder="unset">
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="s-temperature-reset">Temperature latch reset (°C)</label>
+            <input id="s-temperature-reset" class="settings-input" type="number" min="0" step="0.1" placeholder="warning threshold">
+          </div>
+          <p class="settings-hint">The warning value must be lower than the trip value. Reset must be below trip; when unset, warning is used. The hottest available upper, lower, or combiner sensor is evaluated. A trip requests STANDBY only when fresh protocol status explicitly reports OPERATE and RX. If automatic fan cooling is enabled, its high threshold must remain below this trip threshold. The toggle remains sent/unconfirmed because the protocol cannot correlate its response. It never retries or auto-wakes.</p>
+
+          <div class="settings-row">
+            <label class="settings-label" for="s-swr-warning">SWR warning</label>
+            <input id="s-swr-warning" class="settings-input" type="number" min="0" step="0.01" placeholder="unset">
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="s-swr-trip">SWR trip</label>
+            <input id="s-swr-trip" class="settings-input" type="number" min="0" step="0.01" placeholder="unset">
+          </div>
+          <p class="settings-hint">SWR is evaluated only while TX is active, using the higher available ATU-side or antenna-side reading. SWR remains observational and never actuates the amplifier.</p>
+        </div>
+
+        <div class="settings-action-row">
+          <button class="settings-save-btn" id="save-safety-monitoring">Save Safety Monitoring</button>
+          <span class="settings-status" id="safety-monitoring-status"></span>
+        </div>
+      </div>
+
+      <!-- Automatic Fan Policy -->
+      <div class="settings-card">
+        <h3 class="settings-card-title">Automatic Fan Cooling</h3>
+        <p class="needs-restart-note">Experimental and disabled by default. Automatic fan cooling supports the verified First Series Expert 1.3K-FA, CONFIG-first Second Series Expert 1.5K-FA, and firmware-bound Third Series Expert 2K-FA paths. Third Series requires the amplifier's actual firmware to be exactly Rel.26_03_24_A or Rel.08_06_26_A and is STANDBY/RX-only; it never sends DISPLAY or changes OPERATE/STANDBY. Unsupported model, firmware, or topology combinations are blocked before selector movement.</p>
+
+        <div class="settings-section" style="margin-top:14px;">
+          <div class="settings-checkbox-row">
+            <input type="checkbox" id="s-automatic-fan-policy-enabled">
+            <label class="settings-checkbox-label" for="s-automatic-fan-policy-enabled">Enable automatic fan-policy switching</label>
+          </div>
+          <div class="settings-checkbox-row">
+            <input type="checkbox" id="s-verify-fan-mode-on-startup">
+            <label class="settings-checkbox-label" for="s-verify-fan-mode-on-startup">Verify saved fan mode after server startup</label>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="s-fan-policy-firmware">Amplifier firmware binding</label>
+            <input id="s-fan-policy-firmware" class="settings-input" type="text" maxlength="64" placeholder="Actual Third Series firmware, exactly as shown">
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="s-fan-boost-duration">Fan Boost duration</label>
+            <select id="s-fan-boost-duration" class="settings-input">
+              <option value="0">Until explicitly changed</option>
+              <option value="15">15 minutes after verification</option>
+              <option value="30">30 minutes after verification</option>
+              <option value="60">60 minutes after verification</option>
+            </select>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="s-fan-high-temperature">Switch to high cooling at or above (°C)</label>
+            <input id="s-fan-high-temperature" class="settings-input" type="number" min="0.1" step="0.1" value="50">
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="s-fan-normal-temperature">Return to Normal at or below (°C)</label>
+            <input id="s-fan-normal-temperature" class="settings-input" type="number" min="0.1" step="0.1" value="42">
+          </div>
+          <p class="settings-hint">Requires Polling mode Both and at least 5 °C between thresholds. We recommend testing Fan Boost before enabling automatic mode. Menu entry, fan changes, and SAVE are RX-only. Any unexpected screen or failed write stops the transaction. To clear a failed transaction, stop transmitting, put the amplifier in STANDBY, return to its home screen with the physical panel, disable automatic fan policy, then use Clear Failed Fan Transaction.</p>
+          <div class="settings-runtime" id="fan-policy-runtime">Runtime state not loaded.</div>
+        </div>
+
+        <div class="settings-action-row">
+          <button class="settings-save-btn" id="save-fan-policy">Save Fan Policy</button>
+          <button class="settings-save-btn" id="recover-fan-policy">Clear Failed Fan Transaction</button>
+          <span class="settings-status" id="fan-policy-status"></span>
+        </div>
+      </div>
+
+      <!-- Menu Debug & Reporting (advanced, disabled by default) -->
+      <div class="settings-card" id="menu-debug-card" hidden>
+        <h3 class="settings-card-title">
+          Menu Debug &amp; Reporting
+          <button class="advanced-toggle" id="menu-debug-toggle" type="button" aria-controls="menu-debug-body" aria-expanded="false" onclick="toggleMenuDebug()">Show Menu Debug &amp; Reporting</button>
+        </h3>
+        <p class="needs-restart-note">Advanced diagnostic wizard. It can change and restore amplifier settings. Do not transmit or enable OPERATE until the wizard is finished or aborted.</p>
+
+        <div id="menu-debug-body">
+          <div class="settings-section">
+            <p class="settings-hint">One guarded start automatically discovers and runs the frozen fan transaction. Every individual command still requires newer matching display evidence before the next command. The wizard pauses only for physical candidate and restored confirmation.</p>
+            <p class="settings-hint">Expert 2K-FA Third Series Menu Debug remains the evidence workflow for unpromoted firmware and topologies. Production accepts only an actual firmware value of <code>Rel.26_03_24_A</code> or <code>Rel.08_06_26_A</code>, configured separately above, and remains STANDBY/RX-only.</p>
+            <ol class="menu-debug-plan">
+              <li>Discover and temporarily change the fan setting; you verify it; the server restores the original.</li>
+            </ol>
+
+            <div id="menu-debug-arm">
+              <div class="settings-row">
+                <label class="settings-label" for="menu-debug-firmware">Amplifier firmware version</label>
+                <input id="menu-debug-firmware" class="settings-input" type="text" maxlength="64" autocomplete="off" placeholder="as shown by the amplifier">
+              </div>
+              <div class="settings-row">
+                <label class="settings-label" for="menu-debug-acknowledgement">Type the safety acknowledgement</label>
+                <input id="menu-debug-acknowledgement" class="settings-input" type="text" autocomplete="off" spellcheck="false" placeholder="I AM IN STANDBY AND WILL NOT TRANSMIT">
+              </div>
+              <p class="settings-hint">Type exactly <code>I AM IN STANDBY AND WILL NOT TRANSMIT</code>. Arming also requires fresh protocol STANDBY/RX, a checksum-valid STANDBY home display, disabled automatic fan policy, disarmed overtemperature standby, and an available actuation lease.</p>
+              <div class="settings-action-row">
+                <button class="settings-save-btn" id="menu-debug-arm-session" type="button">Arm 10-minute Session</button>
+                <span class="settings-status" id="menu-debug-arm-status"></span>
+              </div>
+            </div>
+
+            <div class="settings-runtime" id="menu-debug-prerequisites">Session not armed. Safety prerequisites have not been checked.</div>
+
+            <div class="visually-hidden" id="menu-debug-announcer" role="status" aria-live="polite" aria-atomic="true"></div>
+
+            <div class="menu-debug-step" id="menu-debug-step" hidden>
+              <h4 class="menu-debug-step-title" id="menu-debug-step-title">Waiting for server state</h4>
+              <p class="settings-hint" id="menu-debug-step-detail">No action is proposed.</p>
+              <div class="settings-runtime" id="menu-debug-proposal">Exact next action: none</div>
+              <div class="menu-debug-actions" id="menu-debug-advance-actions">
+                <button class="settings-save-btn" id="menu-debug-advance" type="button" disabled>Start Guarded Test</button>
+              </div>
+
+              <div id="menu-debug-candidate-verification" role="group" aria-labelledby="menu-debug-candidate-prompt" hidden>
+                <p class="settings-label" id="menu-debug-candidate-prompt">Did the temporary setting change work as described?</p>
+                <div class="menu-debug-actions">
+                  <button class="settings-save-btn" type="button" data-menu-debug-phase="candidate" data-menu-debug-verified="true">Changed as Expected — Restore Automatically</button>
+                  <button class="settings-save-btn" type="button" data-menu-debug-phase="candidate" data-menu-debug-verified="false" data-menu-debug-note="did not change">Did Not Change</button>
+                  <button class="settings-save-btn" type="button" data-menu-debug-phase="candidate" data-menu-debug-verified="false" data-menu-debug-note="operator unsure">Unsure</button>
+                </div>
+              </div>
+
+              <div id="menu-debug-restored-verification" role="group" aria-labelledby="menu-debug-restored-prompt" hidden>
+                <p class="settings-label" id="menu-debug-restored-prompt">Is the exact original setting restored?</p>
+                <div class="menu-debug-actions">
+                  <button class="settings-save-btn" type="button" data-menu-debug-phase="restored" data-menu-debug-verified="true">Original Value Restored</button>
+                  <button class="settings-save-btn" type="button" data-menu-debug-phase="restored" data-menu-debug-verified="false" data-menu-debug-note="not restored">Not Restored</button>
+                  <button class="settings-save-btn" type="button" data-menu-debug-phase="restored" data-menu-debug-verified="false" data-menu-debug-note="operator unsure">Unsure</button>
+                </div>
+              </div>
+
+              <div class="settings-action-row">
+                <button class="settings-save-btn menu-debug-abort" id="menu-debug-abort" type="button">Abort and Stop Sending Commands</button>
+                <span class="settings-status" id="menu-debug-action-status"></span>
+              </div>
+            </div>
+
+            <div class="settings-runtime" id="menu-debug-recovery" hidden>Abort sends no recovery commands. If the amplifier is not on its STANDBY home screen, use the physical panel to return there. OPERATE will not be restored automatically.</div>
+
+            <div id="menu-debug-report-section" hidden>
+              <p class="settings-label" id="menu-debug-report-label">Sanitized report preview</p>
+              <pre class="settings-runtime menu-debug-report" id="menu-debug-report-preview">Report not available.</pre>
+              <p class="settings-hint">The report contains only output produced by Expert Amp Server. Common IP, URL, email, callsign, and serial-device patterns are redacted, and session tokens are omitted. Review the local preview before consenting to upload. Download works without uploading.</p>
+              <div class="settings-action-row">
+                <button class="settings-save-btn" id="menu-debug-download-report" type="button">Download JSON</button>
+              </div>
+              <div class="settings-checkbox-row">
+                <input type="checkbox" id="menu-debug-upload-consent">
+                <label class="settings-checkbox-label" for="menu-debug-upload-consent">Upload this sanitized report to the public collector</label>
+              </div>
+              <div class="settings-action-row">
+                <button class="settings-save-btn" id="menu-debug-upload-report" type="button" disabled>Upload Report</button>
+                <span class="settings-status" id="menu-debug-report-status"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Advanced Serial (server config) -->
+      <div class="settings-card">
+        <h3 class="settings-card-title">
+          Advanced Serial
+          <button class="advanced-toggle" id="advanced-serial-toggle" type="button" aria-controls="advanced-serial-body" aria-expanded="false" onclick="toggleAdvancedSerial()">Show Advanced Serial settings</button>
+        </h3>
+        <p class="needs-restart-note">Advanced serial connection parameters. Saved to server config; take effect after restart. Legacy status poll fields remain for compatibility, but normal operation should use Polling mode and Poll interval above.</p>
+
+        <div id="advanced-serial-body">
+          <div class="settings-section" style="margin-top:14px;">
+
+            <div class="settings-row">
+              <label class="settings-label" for="s-baud">Baud rate</label>
+              <input id="s-baud" class="settings-input" type="number" min="300" value="115200">
+            </div>
+            <p class="settings-hint">SPE documents 115200 with automatic adaptation to lower speeds. If communication fails, 57600 is a confirmed troubleshooting fallback on one field-tested 2K-FA, not a model-wide requirement.</p>
+
+            <div class="settings-row">
+              <label class="settings-label" for="s-read-timeout">Read timeout (ms)</label>
+              <input id="s-read-timeout" class="settings-input" type="number" min="1" value="250">
+            </div>
+
+            <hr class="settings-divider">
+
+            <input type="hidden" id="s-display-polling" value="true">
+            <input type="hidden" id="s-status-polling" value="true">
+            <input type="hidden" id="s-status-poll-command-enabled" value="true">
+            <input type="hidden" id="s-status-poll-interval" value="125">
+            <p class="settings-hint">Compatibility note: older clients may still read <code>displayPollingEnabled</code>, <code>statusPollingEnabled</code>, <code>statusPollCommandEnabled</code>, and <code>statusPollIntervalMs</code>. The server now normalizes those from <code>pollingMode</code> and <code>pollIntervalMs</code> on save.</p>
+
+            <hr class="settings-divider">
+
+            <div class="settings-checkbox-row">
+              <input type="checkbox" id="s-assert-dtr">
+              <label class="settings-checkbox-label" for="s-assert-dtr">Assert DTR during normal operation (default off)</label>
+            </div>
+
+            <div class="settings-checkbox-row">
+              <input type="checkbox" id="s-assert-rts">
+              <label class="settings-checkbox-label" for="s-assert-rts">Assert RTS during normal operation (default off)</label>
+            </div>
+            <p class="settings-hint">Leave both off to avoid powering the amp back on after shutdown. Wake uses its own control-line pulse and still works with both off. Existing saved values are preserved; save and restart the server after changing these settings.</p>
+
+            <hr class="settings-divider">
+
+            <div class="settings-checkbox-row">
+              <input type="checkbox" id="s-menu-debug-enabled">
+              <label class="settings-checkbox-label" for="s-menu-debug-enabled">Enable Menu Debug &amp; Reporting wizard</label>
+            </div>
+            <p class="settings-hint">Disabled by default. This reveals the separate, short-lived STANDBY-only wizard above; it does not arm a session or authorize amplifier commands.</p>
+
+          </div>
+
+          <div class="settings-action-row">
+            <button class="settings-save-btn" id="save-advanced">Save Advanced Settings</button>
+            <span class="settings-status" id="advanced-status"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- API quick-reference (in settings) -->
+      <div class="settings-card">
+        <details>
+          <summary style="font-size:0.72rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:#7a917a;cursor:pointer;user-select:none;list-style:none;padding:2px 0;">API reference</summary>
+          <div class="api-list">
+            <div class="api-row"><span class="api-path">/api/v1/display/render.png</span><span class="api-desc">current display render</span></div>
+            <div class="api-row"><span class="api-path">/api/v1/display/ws</span><span class="api-desc">display refresh websocket for watch-UI image invalidation</span></div>
+            <div class="api-row"><span class="api-path">/api/v1/display/state</span><span class="api-desc">display state JSON</span></div>
+            <div class="api-row"><span class="api-path">/api/v1/display/frame</span><span class="api-desc">raw frame metadata</span></div>
+            <div class="api-row"><span class="api-path">/api/v1/status</span><span class="api-desc">preferred automation status surface, backed by the documented status poll where available and conservative about unknowns</span></div>
+            <div class="api-row"><span class="api-path">/api/v1/telemetry</span><span class="api-desc">phase-1 telemetry: model, state, band/input/antenna, CAT, output, SWR, temperature, and known unknowns</span></div>
+            <div class="api-row"><span class="api-path">/api/v1/alarms</span><span class="api-desc">protocol-native warnings/alarms, safety evaluation, and one-shot overtemperature standby state</span></div>
+            <div class="api-row"><span class="api-path">/api/v1/fan-policy</span><span class="api-desc">read-only automatic fan-policy decision, thresholds, observations, and availability</span></div>
+            <div class="api-row"><span class="api-path">POST /api/v1/fan-policy/override</span><span class="api-desc">request automatic, Normal, or CONTEST mode through verified navigation</span></div>
+            <div class="api-row"><span class="api-path">POST /api/v1/fan-policy/verify</span><span class="api-desc">verify the EEPROM-backed fan mode through the captured menu path</span></div>
+            <div class="api-row"><span class="api-path">POST /api/v1/fan-policy/recover</span><span class="api-desc">clear a failed latch only after verified STANDBY/RX home recovery</span></div>
+            <div class="api-row"><span class="api-path">GET/POST /api/v1/menu-debug/session</span><span class="api-desc">inspect or arm the short-lived, STANDBY-only menu reporting wizard</span></div>
+            <div class="api-row"><span class="api-path">GET /api/v1/menu-debug/report</span><span class="api-desc">preview the sanitized candidate-profile report generated by the wizard</span></div>
+            <div class="api-row"><span class="api-path">/api/v1/runtime/snapshot</span><span class="api-desc">full runtime snapshot</span></div>
+            <div class="api-row"><span class="api-path">/api/v1/runtime/ingest</span><span class="api-desc">serial ingest diagnostics</span></div>
+            <div class="api-row"><span class="api-path">/api/v1/runtime</span><span class="api-desc">runtime settings view</span></div>
+            <div class="api-row"><span class="api-path">POST /api/v1/runtime/restart</span><span class="api-desc">request a clean process exit for supervisor-managed restart</span></div>
+            <div class="api-row"><span class="api-path">/api/v1/serial-ports</span><span class="api-desc">enumerate serial ports</span></div>
+            <div class="api-row"><span class="api-path">POST /api/v1/actions/button</span><span class="api-desc">send documented button action</span></div>
+            <div class="api-row"><span class="api-path">/api/v1/settings</span><span class="api-desc">GET/POST runtime config</span></div>
+            <div class="api-row"><span class="api-path">/api/v1/openapi.json</span><span class="api-desc">machine-readable OpenAPI artifact for the current API surface</span></div>
+            <div class="api-row"><span class="api-path">/api/v1/docs</span><span class="api-desc">local human-facing docs page backed by the served OpenAPI document</span></div>
+            <div class="api-row"><span class="api-path">/api/v1/display/render.png?source=protocol&amp;kind=home</span><span class="api-desc">fixture render override</span></div>
+          </div>
+        </details>
+      </div>
+
+    </div><!-- /view-settings -->
+
+  </main><!-- /wrap -->
+
+  <script src="/web/layouts/operator.js"></script>
+<script src="/web/layouts/panel.js"></script>
+<script src="/web/dashboard.js"></script>
+<script src="/web/layouts/classic.js"></script>
+<script src="/web/layouts/glance.js"></script>
+<script src="/web/layouts/strip.js"></script>
+<script src="/web/shared.js"></script>
+</body>
+</html>

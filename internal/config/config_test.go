@@ -47,6 +47,9 @@ func TestNewManagerCreatesDefaultConfig(t *testing.T) {
 	if snap.Settings.MenuDebugEnabled {
 		t.Fatal("MenuDebugEnabled = true, want disabled by default")
 	}
+	if snap.Settings.SerialAssertDTR || snap.Settings.SerialAssertRTS {
+		t.Fatalf("serial control lines must default off: %+v", snap.Settings)
+	}
 	if snap.Settings.RawPassthroughAllowWhileArmed {
 		t.Fatal("RawPassthroughAllowWhileArmed = true, want disabled by default")
 	}
@@ -67,6 +70,9 @@ func TestNewManagerCreatesDefaultConfig(t *testing.T) {
 	}
 	if got.MenuDebugEnabled {
 		t.Fatal("saved MenuDebugEnabled = true, want false")
+	}
+	if got.SerialAssertDTR || got.SerialAssertRTS {
+		t.Fatalf("saved serial control lines must default off: %+v", got)
 	}
 	var saved map[string]json.RawMessage
 	if err := json.Unmarshal(data, &saved); err != nil {
@@ -163,51 +169,61 @@ func TestLoadOrCreateNormalizesExistingConfig(t *testing.T) {
 	}
 }
 
-func TestSerialControlLineFalseValuesSurviveSaveAndReload(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "expert-amp-server.json")
-	if err := os.WriteFile(path, []byte(`{
-		"serialPort": "/dev/ttyUSB0",
-		"serialAssertDTR": false,
-		"serialAssertRTS": false
-	}`), 0o644); err != nil {
-		t.Fatalf("WriteFile: %v", err)
-	}
+func TestSerialControlLineValuesSurviveSaveAndReload(t *testing.T) {
+	for _, tc := range []struct {
+		name, fields string
+		dtr, rts     bool
+	}{
+		{name: "absent"},
+		{name: "false", fields: `,"serialAssertDTR":false,"serialAssertRTS":false`},
+		{name: "true", fields: `,"serialAssertDTR":true,"serialAssertRTS":true`, dtr: true, rts: true},
+		{name: "DTR only", fields: `,"serialAssertDTR":true`, dtr: true},
+		{name: "RTS only", fields: `,"serialAssertRTS":true`, rts: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "expert-amp-server.json")
+			if err := os.WriteFile(path, []byte(`{"serialPort":"/dev/ttyUSB0"`+tc.fields+`}`), 0o644); err != nil {
+				t.Fatalf("WriteFile: %v", err)
+			}
 
-	mgr, err := NewManager(path, ":8088")
-	if err != nil {
-		t.Fatalf("NewManager: %v", err)
-	}
-	if got := mgr.Get().Settings; got.SerialAssertDTR || got.SerialAssertRTS {
-		t.Fatalf("explicit false values normalized away: %+v", got)
-	}
+			mgr, err := NewManager(path, ":8088")
+			if err != nil {
+				t.Fatalf("NewManager: %v", err)
+			}
+			if got := mgr.Get().Settings; got.SerialAssertDTR != tc.dtr || got.SerialAssertRTS != tc.rts {
+				t.Fatalf("unexpected loaded control lines: %+v", got)
+			}
 
-	settings := mgr.Get().Settings
-	settings.PanelModelLabel = "Test"
-	if _, err := mgr.Update(settings); err != nil {
-		t.Fatalf("Update unrelated setting: %v", err)
-	}
+			settings := mgr.Get().Settings
+			settings.PanelModelLabel = "Test"
+			if _, err := mgr.Update(settings); err != nil {
+				t.Fatalf("Update unrelated setting: %v", err)
+			}
 
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("ReadFile: %v", err)
-	}
-	var persisted map[string]json.RawMessage
-	if err := json.Unmarshal(data, &persisted); err != nil {
-		t.Fatalf("Unmarshal persisted config: %v", err)
-	}
-	for _, key := range []string{"serialAssertDTR", "serialAssertRTS"} {
-		raw, ok := persisted[key]
-		if !ok || string(raw) != "false" {
-			t.Fatalf("persisted %s = %s, present=%v; want explicit false", key, raw, ok)
-		}
-	}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("ReadFile: %v", err)
+			}
+			var persisted map[string]json.RawMessage
+			if err := json.Unmarshal(data, &persisted); err != nil {
+				t.Fatalf("Unmarshal persisted config: %v", err)
+			}
+			for key, want := range map[string]bool{"serialAssertDTR": tc.dtr, "serialAssertRTS": tc.rts} {
+				raw, ok := persisted[key]
+				var value bool
+				if !ok || json.Unmarshal(raw, &value) != nil || value != want {
+					t.Fatalf("persisted %s = %s, present=%v; want %v", key, raw, ok, want)
+				}
+			}
 
-	reloaded, err := NewManager(path, ":8088")
-	if err != nil {
-		t.Fatalf("reload NewManager: %v", err)
-	}
-	if got := reloaded.Get().Settings; got.SerialAssertDTR || got.SerialAssertRTS {
-		t.Fatalf("explicit false values did not survive reload: %+v", got)
+			reloaded, err := NewManager(path, ":8088")
+			if err != nil {
+				t.Fatalf("reload NewManager: %v", err)
+			}
+			if got := reloaded.Get().Settings; got.SerialAssertDTR != tc.dtr || got.SerialAssertRTS != tc.rts {
+				t.Fatalf("control line values did not survive reload: %+v", got)
+			}
+		})
 	}
 }
 

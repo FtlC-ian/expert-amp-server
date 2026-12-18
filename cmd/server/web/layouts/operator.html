@@ -1,0 +1,219 @@
+    <template id="watch-layout-operator-template">
+      <div class="card operator-layout" id="operator-layout">
+        <div class="operator-header">
+          <div>
+            <div class="card-title">Operator</div>
+            <p class="operator-header-note operator-help-only">A self-documenting operator surface: turn help on when you want section labels and clearer control descriptions, then drop back to dense mode when you don't.</p>
+          </div>
+          <div class="operator-toolbar-toggles">
+            <label class="operator-display-toggle" for="operator-help-mode">
+              <input type="checkbox" id="operator-help-mode">
+              Help mode
+            </label>
+            <label class="operator-display-toggle" for="operator-show-menu-controls">
+              <input type="checkbox" id="operator-show-menu-controls" checked>
+              Menu Controls
+            </label>
+            <label class="operator-display-toggle" for="operator-show-display">
+              <input type="checkbox" id="operator-show-display" checked>
+              Show LCD
+            </label>
+          </div>
+        </div>
+
+        <div class="operator-layout-grid">
+          <div class="operator-column">
+            <div class="operator-fan-notice" id="operator-fan-notice" role="status" hidden>
+              <span id="operator-fan-notice-text"></span>
+              <button type="button" id="operator-fan-notice-close" aria-label="Dismiss fan-mode notice" onclick="dismissFanNotice()">×</button>
+            </div>
+            <div class="operator-display-tier" id="operator-display-tier">
+              <div class="operator-card operator-display-card" id="operator-display-card">
+                <div class="operator-display-toolbar">
+                  <div>
+                    <div class="operator-card-title operator-help-only" style="margin-bottom:4px;">LCD mirror</div>
+                  </div>
+                </div>
+                <div class="operator-display-shell">
+                  <img id="screen-operator" alt="SPE display">
+                </div>
+                <div class="operator-display-caption operator-help-only">Rendered from the existing display snapshot pipeline.</div>
+              </div>
+
+              <div class="operator-nav-tier" id="operator-nav-tier">
+                <div class="operator-nav-card" id="operator-nav-card">
+                  <div class="operator-card-title operator-help-only">Menu controls</div>
+                  <div class="operator-nav-grid">
+                    <button class="operator-nav-key" onclick="sendButton('left')" title="◄▲ navigation key; API alias: up">
+                      <span class="operator-nav-symbol">◄▲</span>
+                    </button>
+                    <button class="operator-nav-key" onclick="sendButton('right')" title="▼► navigation key; API alias: down">
+                      <span class="operator-nav-symbol">▼►</span>
+                    </button>
+                    <button class="operator-nav-key" onclick="sendButton('set')" title="SET">
+                      <span class="operator-nav-symbol">SET</span>
+                      <span class="operator-lcd-indicator operator-lcd-indicator--set" id="op-set-lcd-indicator" aria-label="LCD SET indicator inactive" aria-pressed="false" title="LCD SET/Menu indicator"></span>
+                    </button>
+                    <button class="operator-nav-key" onclick="sendButton('display')" title="DSP">
+                      <span class="operator-nav-symbol">DSP</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="operator-tune-card" id="operator-tune-card">
+                  <div class="operator-card-title operator-help-only">Tune</div>
+                  <div class="operator-control-state operator-help-only" id="op-tune-state">Ready</div>
+                  <button class="operator-control-button operator-control-nav" onclick="sendButton('tune')"><span class="operator-button-compact">TUNE</span><span class="operator-help-button-label">Start tune cycle</span><span class="operator-lcd-indicator operator-lcd-indicator--tune" id="op-tune-lcd-indicator" aria-label="LCD TUNE indicator inactive" aria-pressed="false" title="LCD TUNE indicator"></span></button>
+                  <div class="operator-control-hint operator-help-only">Secondary active-operating control, promoted above aux/manual but kept out of the routine strip.</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="operator-card display-hidden" id="operator-fault-region" hidden aria-hidden="true">
+              <div class="operator-card-title operator-help-only">Warnings and fault lane</div>
+              <div class="operator-display-toolbar operator-help-only" style="margin-bottom:8px;">
+                <button class="operator-mock-btn" id="operator-fault-preview-toggle" type="button">Preview warnings</button>
+              </div>
+              <div class="operator-state-grid">
+                <div class="operator-lane operator-warning-lane display-hidden" id="op-warning-lane" hidden aria-hidden="true">
+                  <div class="operator-lane-header">
+                    <span class="operator-lane-state" id="op-warning-state">Warning</span>
+                  </div>
+                  <ul class="operator-lane-list" id="op-warning-list"></ul>
+                </div>
+                <div class="operator-lane operator-alarm-lane display-hidden" id="op-alarm-lane" hidden aria-hidden="true">
+                  <div class="operator-lane-header">
+                    <span class="operator-lane-state" id="op-alarm-state">Alarm</span>
+                  </div>
+                  <ul class="operator-lane-list" id="op-alarm-list"></ul>
+                </div>
+              </div>
+            </div>
+
+            <div class="operator-card">
+              <div class="operator-card-title operator-help-only">Operate and routine controls</div>
+              <div class="operator-controls-grid">
+                <div class="operator-control">
+                  <div class="operator-control-header">
+                    <span class="operator-control-label operator-help-only">Operate</span>
+                    <span class="operator-control-state" id="op-operate-state">Standby</span>
+                    <span class="operator-control-meta" id="op-tx">Receive / transmit state unavailable</span>
+                  </div>
+                  <button class="operator-control-button operator-control-button--operate operator-operate-standby" id="op-operate-button" onclick="sendButton('operate')"><span class="operator-button-compact" id="op-operate-action">Standby</span><span class="operator-help-button-label">Change operate / standby state</span></button>
+                  <div class="operator-control-hint operator-help-only">Primary day-to-day state control, with current state and next action kept together.</div>
+                </div>
+                <div class="operator-control">
+                  <div class="operator-control-header">
+                    <span class="operator-control-label operator-help-only">Power level</span>
+                    <span class="operator-control-state" id="op-power-state">LOW</span>
+                    <span class="operator-control-meta" id="op-power-note">Output reference unavailable</span>
+                  </div>
+                  <button class="operator-control-button" id="op-power-button" onclick="sendButton('power')"><span class="operator-button-compact" id="op-power-action">LOW</span><span class="operator-help-button-label">Cycle to next power level preset</span></button>
+                  <div class="operator-control-hint operator-help-only">Current level and the next action stay paired without adding a new workflow.</div>
+                </div>
+                <div class="operator-control">
+                  <div class="operator-control-header">
+                    <span class="operator-control-label operator-help-only">Antenna</span>
+                    <span class="operator-control-state" id="op-antenna-state">ANT –</span>
+                    <span class="operator-control-meta" id="op-antenna-bank">Bank – • ATU unknown</span>
+                  </div>
+                  <button class="operator-control-button" id="op-antenna-button" onclick="sendButton('antenna')"><span class="operator-button-compact" id="op-antenna-action">ANT –</span><span class="operator-help-button-label">Switch to next antenna path</span></button>
+                  <div class="operator-control-hint operator-help-only">Current antenna path and bank stay with the action instead of living in a separate overview block.</div>
+                </div>
+                <div class="operator-control">
+                  <div class="operator-control-header">
+                    <span class="operator-control-label operator-help-only">Input</span>
+                    <span class="operator-control-state" id="op-input-state">Input –</span>
+                    <span class="operator-control-meta" id="op-band">Band –</span>
+                  </div>
+                  <button class="operator-control-button" id="op-input-button" onclick="sendButton('input')"><span class="operator-button-compact" id="op-input-action">Input –</span><span class="operator-help-button-label">Switch to next station input</span></button>
+                  <div class="operator-control-hint operator-help-only">Normal station switching stays in the main operator strip.</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="operator-card">
+              <div class="operator-card-title operator-help-only">Key telemetry</div>
+              <div class="operator-meters-grid">
+                <div class="operator-meter">
+                  <div class="operator-meter-label">Power out</div>
+                  <div class="operator-meter-value dim" id="op-power-out">–</div>
+                  <div class="operator-meter-rail"><span class="operator-meter-fill" id="op-power-fill" style="--meter-fill: 12%;"></span></div>
+                </div>
+                <div class="operator-meter">
+                  <div class="operator-meter-label">SWR</div>
+                  <div class="operator-meter-value dim" id="op-swr">–</div>
+                  <div class="operator-meter-rail"><span class="operator-meter-fill" id="op-swr-fill" style="--meter-fill: 8%;"></span></div>
+                </div>
+                <div class="operator-meter">
+                  <div class="operator-meter-label">PA volts</div>
+                  <div class="operator-meter-value dim" id="op-volts">–</div>
+                  <div class="operator-meter-rail"><span class="operator-meter-fill" id="op-volts-fill" style="--meter-fill: 10%;"></span></div>
+                </div>
+                <div class="operator-meter">
+                  <div class="operator-meter-label">PA amps</div>
+                  <div class="operator-meter-value dim" id="op-amps">–</div>
+                  <div class="operator-meter-rail"><span class="operator-meter-fill" id="op-amps-fill" style="--meter-fill: 10%;"></span></div>
+                </div>
+                <div class="operator-meter">
+                  <div class="operator-meter-label">ATU SWR</div>
+                  <div class="operator-meter-value dim" id="op-atu-swr">–</div>
+                  <div class="operator-meter-rail"></div>
+                </div>
+                <div class="operator-meter">
+                  <div class="operator-meter-label">Temp</div>
+                  <div class="operator-meter-value dim" id="op-temp-main">–</div>
+                  <div class="operator-meter-rail"><span class="operator-meter-fill" id="op-temp-main-fill" style="--meter-fill: 10%;"></span></div>
+                  <div class="operator-fan-mode" id="op-fan-mode" hidden></div>
+                </div>
+                <div class="operator-meter">
+                  <div class="operator-meter-label">Lower temp</div>
+                  <div class="operator-meter-value dim" id="op-temp-lower">–</div>
+                  <div class="operator-meter-rail"><span class="operator-meter-fill" id="op-temp-lower-fill" style="--meter-fill: 10%;"></span></div>
+                </div>
+                <div class="operator-meter">
+                  <div class="operator-meter-label">Combiner temp</div>
+                  <div class="operator-meter-value dim" id="op-temp-combiner">–</div>
+                  <div class="operator-meter-rail"><span class="operator-meter-fill" id="op-temp-combiner-fill" style="--meter-fill: 10%;"></span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="operator-card operator-help-only">
+              <div class="operator-card-title operator-help-only">Status summary</div>
+              <div class="operator-lane-placeholder" id="op-status-summary">Waiting for status telemetry.</div>
+            </div>
+
+            <div class="operator-card">
+              <details class="operator-aux-details">
+                <summary><span class="operator-button-compact">Aux / manual</span><span class="operator-help-inline">Aux / manual controls</span></summary>
+                <div class="operator-aux-body">
+                  <div class="operator-aux-title operator-help-only">Manual / front-panel controls</div>
+                  <div class="operator-aux-row">
+                    <button class="operator-mock-btn" onclick="sendWake()">Power on</button>
+                    <button class="operator-mock-btn" onclick="sendButton('off')">Power off</button>
+                    <button class="operator-mock-btn" onclick="sendButton('tune')">TUNE</button>
+                    <button class="operator-mock-btn" onclick="sendButton('band+')">Band +</button>
+                    <button class="operator-mock-btn" onclick="sendButton('band-')">Band -</button>
+                    <button class="operator-mock-btn" onclick="sendButton('l-')">L-</button>
+                    <button class="operator-mock-btn" onclick="sendButton('l+')">L+</button>
+                    <button class="operator-mock-btn" onclick="sendButton('c-')">C-</button>
+                    <button class="operator-mock-btn" onclick="sendButton('c+')">C+</button>
+                    <button class="operator-mock-btn" onclick="sendButton('display')">DSP</button>
+                    <button class="operator-mock-btn" onclick="sendButton('cat')">CAT</button>
+                    <button class="operator-mock-btn" onclick="setFanOverride('contest')">Fan Boost</button>
+                    <button class="operator-mock-btn" onclick="setFanOverride('normal')">Fan Normal</button>
+                    <button class="operator-mock-btn" onclick="setFanOverride('automatic')">Fan Auto</button>
+                    <button class="operator-mock-btn" onclick="verifyFanMode()">Verify Fan Mode</button>
+                  </div>
+                  <div class="operator-lane-placeholder operator-help-only" style="margin-top:8px;">
+                    These are document-backed transport mappings and still need physical confirmation on real hardware before we fully trust every mapped effect. On/wake is an experimental FTDI DTR/RTS wake path, not a normal front-panel action. Not available as normal front-panel actions: Back, Standby.
+                  </div>
+                </div>
+              </details>
+            </div>
+
+            <div id="action-feedback-operator" class="action-feedback info"></div>
+          </div>
+        </div>
+      </div>
+    </template>

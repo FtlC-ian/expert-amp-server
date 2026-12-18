@@ -1,0 +1,203 @@
+    /* ═══════════════════════════════════════════════
+       1.3K FRONT PANEL LAYOUT
+    ═══════════════════════════════════════════════ */
+
+    /* Outer chassis wrapper */
+    .panel-1k3 {
+      background: #1a1d20;
+      border: 2px solid #2e3338;
+      border-radius: 12px;
+      padding: 18px 14px 14px;
+      margin-top: 14px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.5);
+    }
+
+    /* Chassis label row */
+    .panel-1k3-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .panel-1k3-brand {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: #8aaccc;
+    }
+    .panel-1k3-model {
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.10em;
+      color: #aec8e8;
+    }
+
+    /* Three-column main layout: left cluster | display | right cluster */
+    .panel-1k3-body {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      justify-content: center;
+    }
+
+    /* Left and right clusters */
+    .panel-cluster-1k3 {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 110px;
+      flex-shrink: 0;
+    }
+
+    /* Cluster section title */
+    .cluster-section-title {
+      font-size: 0.60rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: #566878;
+      margin-bottom: 1px;
+    }
+
+    /* 3×3 button grid */
+    .btn-grid-3x3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+
+    /* Generic panel button */
+    .pb {
+      background: #252b2e;
+      border: 1px solid #3a4248;
+      color: #c8d8e8;
+      border-radius: 5px;
+      padding: 7px 4px 6px;
+      font: inherit;
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      letter-spacing: 0.03em;
+      line-height: 1.2;
+      min-height: 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      user-select: none;
+    }
+    .pb:hover:not(:disabled) {
+      background: #2e363a;
+      border-color: #50626e;
+    }
+    .pb:active:not(:disabled) {
+      background: #1e262a;
+    }
+    .pb:disabled {
+      background: #1c2224;
+      border-color: #28323a;
+      color: #3c4c58;
+      cursor: not-allowed;
+    }
+
+    /* Safe/interactive panel buttons get a subtle highlight */
+    .pb-safe {
+      background: #1c2e38;
+      border-color: #2e4e62;
+      color: #b8d8f0;
+    }
+    .pb-safe:hover:not(:disabled) {
+      background: #24394a;
+      border-color: #3a6080;
+    }
+    .pb-safe:active:not(:disabled) {
+      background: #162028;
+    }
+
+    .pb-sym {
+      font-size: 1rem;
+      line-height: 1;
+    }
+
+    /* LED indicator strip — horizontal (panel layout, below each cluster) */
+    .led-strip-h {
+      display: flex;
+      flex-direction: row;
+      gap: 10px;
+      justify-content: flex-start;
+    }
+    .led-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .led {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: 0 0 0 1px rgba(0,0,0,0.4);
+    }
+    /* off state */
+    .led-off  { background: #1e2428; box-shadow: 0 0 0 1px #2a3238; }
+    /* on states */
+    .led-green  { background: #20c040; box-shadow: 0 0 6px #20c040, 0 0 0 1px #16902e; }
+    .led-yellow { background: #d0b000; box-shadow: 0 0 6px #d0b000, 0 0 0 1px #a08000; }
+    .led-orange { background: #e07a18; box-shadow: 0 0 6px #e07a18, 0 0 0 1px #b55f10; }
+    .led-red    { background: #d03020; box-shadow: 0 0 6px #d03020, 0 0 0 1px #a02010; }
+    .led-label {
+      font-size: 0.62rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #5a7080;
+    }
+
+    /* Center display section */
+    .panel-1k3-center {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    /* LCD display bezel */
+    .display-bezel {
+      background: #0a0c0a;
+      border: 2px solid #1e2820;
+      border-radius: 6px;
+      padding: 8px;
+      width: 100%;
+      text-align: center;
+      box-sizing: border-box;
+    }
+    .display-bezel .display-toolbar {
+      margin-bottom: 6px;
+    }
+    #screen-panel {
+      display: block;
+      max-width: 100%;
+      margin: 0 auto;
+      image-rendering: pixelated;
+    }
+
+    /* Source badge row (panel) */
+    .panel-status-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      justify-content: flex-end;
+    }
+
+    /* Responsive collapse */
+    @media (max-width: 600px) {
+      .panel-1k3-body { flex-direction: column; align-items: center; }
+      .panel-cluster-1k3 { min-width: 0; width: 100%; }
+      .btn-grid-3x3 { grid-template-columns: repeat(4, 1fr); }
+    }

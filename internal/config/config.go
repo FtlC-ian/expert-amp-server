@@ -192,8 +192,8 @@ func DefaultSettings(listenAddress string) Settings {
 		SerialReadTimeoutMs:      250,
 		StatusPollCommandEnabled: true,
 		StatusPollIntervalMs:     DefaultPollIntervalMs,
-		SerialAssertDTR:          true,
-		SerialAssertRTS:          true,
+		SerialAssertDTR:          false,
+		SerialAssertRTS:          false,
 
 		// Off by default. The default address mirrors the SPE-LAN-UNIT's own
 		// virtual-COM port so existing client configurations line up.

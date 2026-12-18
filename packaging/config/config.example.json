@@ -34,6 +34,6 @@
     "5": "",
     "6": ""
   },
-  "serialAssertDTR": true,
-  "serialAssertRTS": true
+  "serialAssertDTR": false,
+  "serialAssertRTS": false
 }

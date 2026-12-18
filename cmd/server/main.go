@@ -29,7 +29,7 @@ import (
 	"github.com/FtlC-ian/expert-amp-server/internal/transport"
 )
 
-//go:embed index.html
+//go:embed web
 var webFS embed.FS
 
 var (
@@ -49,7 +49,9 @@ func main() {
 	collectorURL := flag.String("menu-report-collector-url", menuReportCollectorURL(), "HTTPS endpoint for consented sanitized menu reports (empty disables uploads)")
 	flag.Parse()
 
-	if err := run(*addr, *configPath, *pollInterval, *lcdFlagDebug, *collectorURL); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	if err := runPlatform(func(ctx context.Context) error {
+		return runContext(ctx, *addr, *configPath, *pollInterval, *lcdFlagDebug, *collectorURL)
+	}); err != nil && !errors.Is(err, http.ErrServerClosed) && !errors.Is(err, errSignalStop) {
 		log.Fatal(err)
 	}
 }
@@ -61,7 +63,17 @@ func menuReportCollectorURL() string {
 	return defaultMenuReportCollectorURL
 }
 
-func run(addr, configPath string, pollInterval time.Duration, lcdFlagDebug bool, collectorURL string) error {
+var errRestart = errors.New("restart requested")
+var errSignalStop = errors.New("signal-driven stop")
+
+func serviceExitDecision(stopping bool, err error) (bool, uint32) {
+	if stopping || errors.Is(err, errSignalStop) || err == nil {
+		return false, 0
+	}
+	return true, 1
+}
+
+func runContext(parent context.Context, addr, configPath string, pollInterval time.Duration, lcdFlagDebug bool, collectorURL string) error {
 	cfg, err := config.NewManager(configPath, addr)
 	if err != nil {
 		return err
@@ -74,7 +86,7 @@ func run(addr, configPath string, pollInterval time.Duration, lcdFlagDebug bool,
 		}
 	}
 
-	baseCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	baseCtx, stop := signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	handler, snapshot, poller, serialSource, requestRestart, rawPassthroughController := newServerWithUploader(cfg, pollInterval, stop, uploader, lcdFlagDebug)
@@ -88,6 +100,11 @@ func run(addr, configPath string, pollInterval time.Duration, lcdFlagDebug bool,
 
 	if serialSource != nil {
 		serialSource.Start(ctx)
+		defer func() {
+			if err := serialSource.Stop(); err != nil {
+				log.Printf("serial stop: %v", err)
+			}
+		}()
 		log.Printf("live serial ingest started on %s", snapshot.Settings.SerialPort)
 	}
 
@@ -105,7 +122,9 @@ func run(addr, configPath string, pollInterval time.Duration, lcdFlagDebug bool,
 		}
 	}()
 
+	shutdownDone := make(chan struct{})
 	go func() {
+		defer close(shutdownDone)
 		<-ctx.Done()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -117,14 +136,27 @@ func run(addr, configPath string, pollInterval time.Duration, lcdFlagDebug bool,
 	log.Printf("expert-amp-server %s starting (commit=%s buildDate=%s channel=%s)", Version, Commit, BuildDate, Channel)
 	log.Printf("expert-amp-server server listening on %s (config: %s)", srv.Addr, snapshot.Path)
 	err = srv.ListenAndServe()
-	if requestRestart.requested() && (err == nil || errors.Is(err, http.ErrServerClosed)) {
-		return nil
+	if errors.Is(err, http.ErrServerClosed) {
+		<-shutdownDone
 	}
-	return err
+	return requestRestart.exitError(baseCtx, err)
 }
 
 type restartSignal struct {
 	ch chan struct{}
+}
+
+func (r *restartSignal) exitError(parent context.Context, err error) error {
+	if err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	if parent.Err() != nil {
+		return errSignalStop
+	}
+	if r.requested() {
+		return errRestart
+	}
+	return err
 }
 
 func newRestartSignal() *restartSignal {
@@ -266,7 +298,7 @@ func newServerWithUploader(cfg *config.Manager, pollInterval time.Duration, stop
 		Logger:   log.Default(),
 	}
 
-	indexHTML, err := webFS.ReadFile("index.html")
+	indexHTML, err := loadWebPage()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -374,6 +406,7 @@ func newServerWithUploader(cfg *config.Manager, pollInterval time.Duration, stop
 
 	handler := server.NewHandler(server.Options{
 		IndexHTML:          indexHTML,
+		StaticFS:           webFS,
 		DocsHTML:           apidocs.MustDocsHTML(),
 		OpenAPIJSON:        apidocs.MustOpenAPIJSON(),
 		ROM:                rom,

@@ -7,7 +7,7 @@ VERSION="${VERSION:-$(git -C "$ROOT" describe --tags --always --dirty)}"
 COMMIT="${COMMIT:-$(git -C "$ROOT" rev-parse --short HEAD)}"
 BUILD_DATE="${BUILD_DATE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
 CHANNEL="${CHANNEL:-dev}"
-TARGETS="${TARGETS:-linux/arm64 linux/arm/v7 linux/amd64 darwin/arm64}"
+TARGETS="${TARGETS:-linux/arm64 linux/arm/v7 linux/amd64 darwin/arm64 windows/amd64}"
 
 mkdir -p "$OUT_DIR"
 

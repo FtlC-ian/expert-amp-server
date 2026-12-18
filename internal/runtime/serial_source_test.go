@@ -497,16 +497,14 @@ func TestSerialSourceWakeQuiescesLiveSessionAndReconnects(t *testing.T) {
 		ports:  []serial.Port{live, wakePort, reconnected},
 		opened: make(chan int, 3),
 	}
-	src := NewSerialSource(SerialSourceConfig{
-		Port:             "/dev/ttyTEST0",
-		BaudRate:         115200,
-		ReadTimeout:      10 * time.Millisecond,
-		ReadSize:         512,
-		MinFrameLen:      64,
-		MaxBuffer:        8192,
-		IOTimeout:        2 * time.Second,
-		ReconnectBackoff: 100 * time.Millisecond,
-	}, opener, Update{})
+	cfg := DefaultSerialSourceConfig("/dev/ttyTEST0")
+	if cfg.AssertDTR || cfg.AssertRTS {
+		t.Fatal("serial source control lines must default off")
+	}
+	cfg.ReadTimeout = 10 * time.Millisecond
+	cfg.IOTimeout = 2 * time.Second
+	cfg.ReconnectBackoff = 100 * time.Millisecond
+	src := NewSerialSource(cfg, opener, Update{})
 
 	ctx, cancel := context.WithCancel(context.Background())
 	src.Start(ctx)
@@ -539,6 +537,21 @@ func TestSerialSourceWakeQuiescesLiveSessionAndReconnects(t *testing.T) {
 	}
 	if len(rts) != 2 || !rts[0] || rts[1] {
 		t.Fatalf("unexpected wake RTS sequence: %v", rts)
+	}
+	if !wakePort.isClosed() {
+		t.Fatal("wake handle was not closed before ingest resumed")
+	}
+	for _, port := range []*mockSerialPort{live, reconnected} {
+		port.mu.Lock()
+		dtr := append([]bool(nil), port.dtr...)
+		rts := append([]bool(nil), port.rts...)
+		port.mu.Unlock()
+		if len(dtr) != 0 || len(rts) != 0 {
+			t.Fatalf("idle-low ingest asserted control lines: DTR=%v RTS=%v", dtr, rts)
+		}
+	}
+	if err := src.Stop(); err != nil {
+		t.Fatalf("Stop: %v", err)
 	}
 }
 

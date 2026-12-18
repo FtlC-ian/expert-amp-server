@@ -4,8 +4,10 @@ package serial
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	goserial "go.bug.st/serial"
@@ -48,9 +50,19 @@ func (p *RealPort) SetRTS(v bool) error {
 // OpenRealPort opens a real serial port using go.bug.st/serial.
 type OpenRealPort struct{}
 
+var openSerialPort = goserial.Open
+
 func (OpenRealPort) Open(port string, baudRate int) (Port, error) {
-	mode := &goserial.Mode{BaudRate: baudRate}
-	p, err := goserial.Open(port, mode)
+	// Windows applies these bits during port setup; Unix clears them after open
+	// and can still briefly pulse high. PTYs may not support modem-bit ioctls.
+	mode := &goserial.Mode{BaudRate: baudRate, InitialStatusBits: &goserial.ModemOutputBits{DTR: false, RTS: false}}
+	p, err := openSerialPort(port, mode)
+	var portErr *goserial.PortError
+	if errors.As(err, &portErr) && portErr.Code() == goserial.InvalidSerialPort &&
+		(strings.Contains(portErr.Error(), "error getting modem bits status:") ||
+			strings.Contains(portErr.Error(), "error setting modem bits status:")) {
+		p, err = openSerialPort(port, &goserial.Mode{BaudRate: baudRate})
+	}
 	if err != nil {
 		return nil, err
 	}

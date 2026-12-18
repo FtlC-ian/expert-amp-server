@@ -1156,6 +1156,19 @@ func TestV1SettingsPersistsDisabledSerialControlLines(t *testing.T) {
 		FanPolicy:   fanpolicy.NewController(),
 	})
 
+	initial := httptest.NewRecorder()
+	handler.ServeHTTP(initial, httptest.NewRequest(http.MethodGet, "/api/v1/settings", nil))
+	if initial.Code != http.StatusOK || !strings.Contains(initial.Body.String(), `"serialAssertDTR":false`) || !strings.Contains(initial.Body.String(), `"serialAssertRTS":false`) {
+		t.Fatalf("default serial control lines: status=%d body=%s", initial.Code, initial.Body.String())
+	}
+	for _, body := range []string{`{"serialAssertDTR":true,"serialAssertRTS":true}`, `{"panelModelLabel":"Test"}`} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/settings", strings.NewReader(body)))
+		if got := mgr.Get().Settings; rec.Code != http.StatusOK || !got.SerialAssertDTR || !got.SerialAssertRTS {
+			t.Fatalf("explicit true or partial-save preservation failed: status=%d settings=%+v body=%s", rec.Code, got, rec.Body.String())
+		}
+	}
+
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/settings", strings.NewReader(`{
 		"serialAssertDTR": false,
