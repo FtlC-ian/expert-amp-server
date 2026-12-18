@@ -128,6 +128,14 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pass" "$keychain" >/dev/null
           unset pass P12_PASSWORD
           rm "$tmp/cert.p12"
+          # codesign identity validation (find-identity -v) only succeeds for keychains in the
+          # user search list; the runner is ephemeral, and cleanup deletes the keychain.
+          # Portable to /bin/bash 3.2: no mapfile, and empty arrays are safe under set -u.
+          search=()
+          while IFS= read -r k; do
+            if [[ -n $k ]]; then search+=("$k"); fi
+          done < <(security list-keychains -d user | tr -d '"' | sed 's/^[[:space:]]*//')
+          security list-keychains -d user -s "$keychain" ${search[@]+"${search[@]}"}
           identity=$(security find-identity -v -p codesigning "$keychain" | awk '/"Developer ID Application: / {print $2}')
           [[ $identity =~ ^[[:xdigit:]]{40}$ ]]
           codesign --force --keychain "$keychain" --sign "$identity" --options runtime --timestamp "$binary"
