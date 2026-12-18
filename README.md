@@ -44,6 +44,10 @@ macOS may refuse to open a file downloaded from the web. If it does, run `xattr 
 
 This is a manual setup, not an installer-managed background service.
 
+### Code signing
+
+Release builds are made by GitHub Actions from this public repository, with `SHA256SUMS` and GitHub build attestations you can check. Starting with v0.5.3, the macOS binary is signed with the maintainer's Apple Developer ID and notarized by Apple. For Windows, this project has applied to the SignPath Foundation for free code signing of the server and its installer. Until that is approved, Windows may warn that the installer is from an unrecognized publisher. See the [code signing policy](docs/CODE_SIGNING.md) for details and how to verify a download.
+
 ## What you need
 
 - An SPE Expert amplifier.
