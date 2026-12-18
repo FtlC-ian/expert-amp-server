@@ -330,6 +330,8 @@ VERSION=v0.5.2 CHANNEL=release packaging/scripts/build-release.sh
 
 The release helper builds Linux ARM64, ARMv7, AMD64, and macOS ARM64 by default, injects build metadata, and copies the sample config plus systemd unit into `dist/` with `SHA256SUMS`. Build from a clean, reviewed commit into an empty output directory; see the [release checklist](docs/release/READINESS.md) for verification and publication boundaries. Set `TARGETS="linux/arm64"` for a Pi-only development build.
 
+[Code signing policy](docs/CODE_SIGNING.md)
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

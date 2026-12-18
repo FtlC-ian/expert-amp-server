@@ -1,0 +1,252 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions: {}
+env:
+  VERSION: ${{ github.ref_name }}
+  CHANNEL: release
+jobs:
+  build:
+    outputs:
+      windows_id: ${{ steps.windows.outputs.artifact-id }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check tag and extract release notes
+        run: |
+          [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-+][A-Za-z0-9.-]+)?$ ]]
+          awk -v tag="$VERSION" '/^## / {if (found) exit; found=($2==tag); next} found' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md
+          printf '\n[Code signing policy](%s/%s/blob/%s/docs/CODE_SIGNING.md)\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> notes.md
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go test ./...
+      - run: packaging/scripts/build-release.sh
+        env:
+          CGO_ENABLED: '0'
+          TARGETS: linux/amd64 linux/arm64 linux/arm/v7 windows/amd64
+      - id: windows
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-input
+          path: dist/*.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-linux
+          path: |
+            dist/*_linux_*
+            dist/config.example.json
+            dist/expert-amp-server.service
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: notes.md
+  mac-build:
+    needs: build
+    permissions:
+      contents: read
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: |
+          test "$(uname -m)" = arm64
+          CGO_ENABLED=1 TARGETS=darwin/arm64 packaging/scripts/build-release.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-input
+          path: dist/*_darwin_arm64
+          if-no-files-found: error
+  # Keep build scripts, source checkout and Go caches off the signing runner.
+  mac:
+    needs: mac-build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    environment: release
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-input
+          path: dist
+      - name: Sign with Developer ID and notarize the arm64 executable
+        shell: bash
+        env:
+          REQUIRE_MACOS_SIGNING: ${{ vars.REQUIRE_MACOS_SIGNING }}
+          P12: ${{ secrets.MACOS_DEVELOPER_ID_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_P12_PASSWORD }}
+          P8: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$P12$P12_PASSWORD$P8$KEY_ID$ISSUER_ID" ]]; then
+            if [[ $REQUIRE_MACOS_SIGNING == true ]]; then
+              printf '%s\n' '::error::Apple signing is required but no credentials are configured.'
+              exit 1
+            fi
+            printf '%s\n' '::warning::Apple signing not configured; releasing without Developer ID or notarization.'
+            exit 0
+          fi
+          if [[ -z $P12 || -z $P12_PASSWORD || -z $P8 || -z $KEY_ID || -z $ISSUER_ID ]]; then
+            printf '%s\n' '::error::Incomplete Apple signing configuration.'
+            exit 1
+          fi
+          umask 077
+          binary="dist/expert-amp-server_${VERSION}_darwin_arm64"
+          [[ -s $binary && ! -L $binary ]]
+          chmod 755 "$binary"
+          tmp=$(mktemp -d "$RUNNER_TEMP/eas.XXXXXXXX")
+          keychain="$tmp/signing.keychain-db"
+          cleanup() {
+            security delete-keychain "$keychain" >/dev/null 2>&1 || true
+            rm -rf "$tmp"
+          }
+          trap cleanup EXIT
+          trap 'exit 1' INT TERM
+          printf '%s' "$P12" | base64 -D > "$tmp/cert.p12"
+          printf '%s' "$P8" | base64 -D > "$tmp/key.p8"
+          unset P12 P8
+          pass=$(openssl rand -hex 32)
+          security create-keychain -p "$pass" "$keychain"
+          security unlock-keychain -p "$pass" "$keychain"
+          security import "$tmp/cert.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pass" "$keychain" >/dev/null
+          unset pass P12_PASSWORD
+          rm "$tmp/cert.p12"
+          identity=$(security find-identity -v -p codesigning "$keychain" | awk '/"Developer ID Application: / {print $2}')
+          [[ $identity =~ ^[[:xdigit:]]{40}$ ]]
+          codesign --force --keychain "$keychain" --sign "$identity" --options runtime --timestamp "$binary"
+          codesign --verify --strict "$binary"
+          ditto -c -k --keepParent "$binary" "$tmp/submission.zip"
+          auth=(--key "$tmp/key.p8" --key-id "$KEY_ID" --issuer "$ISSUER_ID")
+          result="$tmp/result.json"
+          rc=0
+          xcrun notarytool submit "$tmp/submission.zip" --wait --timeout 30m --output-format json \
+            "${auth[@]}" > "$result" || rc=$?
+          jq -r '"notary \(.status) id=\(.id)"' "$result"
+          if jq -e '.status == "Invalid"' "$result" >/dev/null; then
+            xcrun notarytool log "$(jq -er '.id' "$result")" "${auth[@]}"
+            exit 1
+          fi
+          test "$rc" = 0
+          jq -e '.status == "Accepted"' "$result" >/dev/null
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-mac
+          path: dist/*_darwin_arm64
+          if-no-files-found: error
+  installer:
+    needs: build
+    environment: release
+    permissions:
+      contents: read
+    runs-on: windows-latest
+    env:
+      CI_PROJECT_DIR: ${{ github.workspace }}
+      CI_COMMIT_TAG: ${{ github.ref_name }}
+      CI_JOB_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-input
+          path: dist
+      # DISABLED: SignPath stage 1. Replace download with submission of windows-input
+      # and use only verified signed output in dist. See docs/CODE_SIGNING.md.
+      # - name: Request server signature
+      #   uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+      #   with:
+      #     github-artifact-id: ${{ needs.build.outputs.windows_id }}
+      #     wait-for-completion: true
+      #     output-artifact-directory: signed-server
+      - name: Package the exact Windows executable with verified Inno Setup 6.7.4
+        run: ./packaging/windows/ci.ps1 -Mode Build
+      # DISABLED: SignPath stage 2. Upload only *_windows_setup.exe, submit its
+      # artifact ID and replace it with verified signed output before staging both.
+      # - id: setup
+      #   uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      #   with:
+      #     name: setup-input
+      #     path: dist/*_windows_setup.exe
+      #     if-no-files-found: error
+      # - name: Request installer signature
+      #   uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+      #   with:
+      #     github-artifact-id: ${{ steps.setup.outputs.artifact-id }}
+      #     wait-for-completion: true
+      #     output-artifact-directory: signed-setup
+      - name: Install, verify payload and version, exercise service and uninstall
+        id: smoke
+        run: ./packaging/windows/ci.ps1 -Mode Smoke -VerifyPayload
+      - name: Clean up the smoke installation even on failure
+        if: always() && steps.smoke.outcome != 'skipped'
+        run: ./packaging/windows/ci.ps1 -Cleanup
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-windows
+          path: dist/*.exe
+          if-no-files-found: error
+  attest:
+    needs: [mac, installer]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: dist
+      - name: Check the final asset set and hash it
+        working-directory: dist
+        run: |
+          files=(expert-amp-server_"${VERSION}"_{linux_amd64,linux_arm64,linux_arm_v7,darwin_arm64,windows_amd64.exe,windows_setup.exe} config.example.json expert-amp-server.service)
+          actual=(*)
+          test "${#actual[@]}" = 8
+          for file in "${files[@]}"; do test -s "$file"; done
+          sha256sum "${files[@]}" > SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verified
+          path: dist/*
+          if-no-files-found: error
+  draft:
+    needs: attest
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verified
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+      - run: |
+          (cd dist && sha256sum --check SHA256SUMS)
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$VERSION" --notes-file notes.md dist/*
+        env:
+          GH_TOKEN: ${{ github.token }}
