@@ -15,6 +15,8 @@ import (
 	"github.com/FtlC-ian/expert-amp-server/internal/api"
 	"github.com/FtlC-ian/expert-amp-server/internal/monitoring"
 	"github.com/FtlC-ian/expert-amp-server/internal/protocol"
+	"github.com/FtlC-ian/expert-amp-server/internal/runtime"
+	"github.com/FtlC-ian/expert-amp-server/internal/serial"
 	"github.com/FtlC-ian/expert-amp-server/internal/transport"
 )
 
@@ -159,4 +161,77 @@ func TestPassthroughAdmissionRefusesExistingSafetyHold(t *testing.T) {
 	default:
 		t.Fatal("safety write never reached live serial port")
 	}
+}
+
+// A driver may acknowledge Close before the interrupted Write returns.
+type drainingPort struct {
+	*fakePort
+	writing, drain chan struct{}
+}
+
+func (p *drainingPort) Write([]byte) (int, error) {
+	close(p.writing)
+	<-p.drain
+	return 0, io.ErrClosedPipe
+}
+
+type drainingOpener struct{ port *drainingPort }
+
+func (o drainingOpener) Open(string, int) (serial.Port, error) { return o.port, nil }
+
+func TestDisconnectRetainsOwnershipUntilWriteReturns(t *testing.T) {
+	p := &drainingPort{newFakePort(), make(chan struct{}), make(chan struct{})}
+	unblock := sync.OnceFunc(func() { close(p.drain) })
+	defer unblock()
+	src := runtime.NewSerialSource(runtime.DefaultSerialSourceConfig("fixture"), drainingOpener{p}, runtime.Update{})
+	coordinator := transport.NewActuationCoordinator(src)
+	lease := coordinator.Owner(transport.ActuationOwnerRawPassthrough, false)
+	c := New(Config{Enabled: true, ListenAddress: "127.0.0.1:0", Source: src, Lease: lease})
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	server, peer := net.Pipe()
+	defer peer.Close()
+	done := make(chan struct{})
+	go func() { c.serve(ctx, server); close(done) }()
+	await := func(ch <-chan struct{}) {
+		t.Helper()
+		select {
+		case <-ch:
+		case <-ctx.Done():
+			t.Fatal("bridge did not progress")
+		}
+	}
+	_ = peer.SetWriteDeadline(time.Now().Add(time.Second))
+	if _, err := peer.Write([]byte{1}); err != nil {
+		t.Fatal(err)
+	}
+	await(p.writing)
+	// A network disconnect plus an amplifier response makes the opposite
+	// pump fail its client write and interrupt serial I/O.
+	_ = peer.Close()
+	p.toHost <- []byte{2}
+	await(p.done)
+	if !c.Status().ClientConnected {
+		t.Fatal("released status before write returned")
+	}
+	if next := lease.Acquire(); next != nil {
+		next.Release()
+		t.Fatal("actuation released before write returned")
+	}
+	if _, err := src.BeginRawPassthrough(ctx); !errors.Is(err, runtime.ErrRawPassthroughBusy) {
+		t.Fatalf("second lease while draining: %v", err)
+	}
+	if _, err := src.SendWake(ctx); transport.ButtonStatusCode(err) != 409 {
+		t.Fatalf("wake while draining: %v", err)
+	}
+	unblock()
+	await(done)
+	if c.Status().ClientConnected {
+		t.Fatal("lease still active after join")
+	}
+	next := lease.Acquire()
+	if next == nil {
+		t.Fatal("actuation not released after join")
+	}
+	next.Release()
 }

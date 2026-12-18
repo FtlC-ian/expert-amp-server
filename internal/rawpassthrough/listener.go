@@ -330,31 +330,15 @@ func (c *Controller) serve(ctx context.Context, conn net.Conn) {
 
 	var once sync.Once
 	done := make(chan struct{})
-	finish := func(reason string) {
+	var releaseReason string
+	interrupt := func(reason string) {
 		once.Do(func() {
+			releaseReason = reason
 			close(done)
 			_ = conn.Close()
-			handle.Close()
-			// Releasing this exact lease is a no-op unless it is still the
-			// coordinator's current reservation, so a late teardown cannot
-			// clear a newer session's ownership.
-			if lease != nil {
-				lease.Release()
-			}
-			c.mu.Lock()
-			// Compare before clearing: a reconnecting client can have already
-			// installed its own session by the time this teardown runs, and
-			// blindly nulling would report "no client connected" while that
-			// session is live and would leave it unreachable on shutdown.
-			if c.handle == handle {
-				c.conn = nil
-				c.handle = nil
-				c.lastReleaseReason = reason
-			}
-			c.mu.Unlock()
+			handle.Interrupt()
 		})
 	}
-	defer finish("disconnected")
 
 	// serve must watch ctx itself. The listener's shutdown watcher takes a
 	// one-shot snapshot of the active connection, so a session that is still
@@ -364,7 +348,7 @@ func (c *Controller) serve(ctx context.Context, conn net.Conn) {
 		select {
 		case <-ctx.Done():
 			log.Printf("raw passthrough disconnecting %s: server is shutting down", remote)
-			finish("shutdown")
+			interrupt("shutdown")
 		case <-done:
 		}
 	}()
@@ -375,18 +359,18 @@ func (c *Controller) serve(ctx context.Context, conn net.Conn) {
 	// client -> amplifier, forwarded verbatim.
 	go func() {
 		defer wg.Done()
-		defer finish("disconnected")
+		defer interrupt("disconnected")
 		_, err := io.Copy(handle.Port(), clientReader{conn: conn, timeout: c.cfg.ClientIdleTimeout})
 		var timeout net.Error
 		if c.cfg.ClientIdleTimeout > 0 && errors.As(err, &timeout) && timeout.Timeout() {
-			finish("client-idle-timeout")
+			interrupt("client-idle-timeout")
 		}
 	}()
 
 	// amplifier -> client, forwarded verbatim and tapped.
 	go func() {
 		defer wg.Done()
-		defer finish("disconnected")
+		defer interrupt("disconnected")
 		buf := make([]byte, copyBufferSize)
 		port := handle.Port()
 		for {
@@ -416,6 +400,20 @@ func (c *Controller) serve(ctx context.Context, conn net.Conn) {
 	}()
 
 	wg.Wait()
+	// Driver Close can return with a read or write still unwinding. Keep
+	// both serial and actuation ownership until neither pump can use the
+	// port or publish a late tapped frame. Both defer interrupt before Done.
+	handle.Close()
+	if lease != nil {
+		lease.Release()
+	}
+	c.mu.Lock()
+	if c.handle == handle {
+		c.conn = nil
+		c.handle = nil
+		c.lastReleaseReason = releaseReason
+	}
+	c.mu.Unlock()
 	log.Printf("raw passthrough client %s disconnected; server polling resumed", remote)
 }
 

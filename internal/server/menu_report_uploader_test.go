@@ -69,7 +69,7 @@ func TestMenuReportHTTPUploaderRejectsUnsafeStructuredFailureDetail(t *testing.T
 		"<script>alert(1)</script>",
 		"validation failed at https://collector.example/private",
 		"validation failed\u001b[31m",
-		"backend 192.168.1.175 unavailable",
+		"backend 192.0.2.175 unavailable",
 		"internal-host.local unavailable",
 		"API token ABC123",
 		strings.Repeat("x", maxCollectorErrorRunes+1),

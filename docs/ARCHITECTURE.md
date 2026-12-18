@@ -24,7 +24,7 @@ The current service can run from fixture/demo state for development, but the pro
 
 ```
 cmd/
-  server/       — HTTP server binary (main.go + embedded index.html)
+  server/       — HTTP server binary (main.go + embedded web/ assets)
   display-capture/ — passive GET-only unique LCD state recorder
   render-preview/ — standalone PNG render tool for dev/debug
 
@@ -292,7 +292,7 @@ The HTTP server wires everything together. It:
 2. Loads fixture files for development/fallback state
 3. Starts a live serial source when a serial port is configured
 4. Registers handlers for every endpoint
-5. Serves an embedded `index.html` from the binary
+5. Serves the embedded `web/` directory from the binary: shell and Settings, shared CSS/JS (one status/display websocket client with layout subscribers), and HTML/CSS/JS per Watch layout. The shell composes local template fragments at startup; `/web/` assets use correct MIME types and `Cache-Control: no-cache` so browser updates revalidate without stale mixed versions. No bundler or dependency is required.
 
 **Current endpoint map:**
 

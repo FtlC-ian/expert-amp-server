@@ -1,0 +1,106 @@
+    <template id="watch-layout-panel-template">
+      <div class="panel-1k3">
+
+        <!-- Chassis header -->
+        <div class="panel-1k3-header">
+          <span class="panel-1k3-brand">SPE Expert</span>
+          <span class="panel-1k3-model" id="panel-model-label">1.3K</span>
+        </div>
+
+        <!-- Main body: left cluster | display | right cluster -->
+        <div class="panel-1k3-body">
+
+          <!-- ── LEFT cluster ── -->
+          <div class="panel-cluster-1k3">
+            <div class="cluster-section-title">Band / ATU</div>
+
+            <!-- 3×3 grid: INPUT ◄L L► / ANT ◄C C► / ◄BAND BAND► TUNE -->
+            <div class="btn-grid-3x3">
+              <!-- row 1 -->
+              <button class="pb pb-safe" onclick="sendButton('input')" title="INPUT — documented command 0x01, still needs hardware confirmation">INPUT</button>
+              <button class="pb pb-safe" onclick="sendButton('l-')" title="◄L — documented command 0x05, still needs hardware confirmation"><span class="pb-sym">◄</span>L</button>
+              <button class="pb pb-safe" onclick="sendButton('l+')" title="L► — documented command 0x06, still needs hardware confirmation">L<span class="pb-sym">►</span></button>
+              <!-- row 2 -->
+              <button class="pb pb-safe" onclick="sendButton('antenna')" title="ANT — documented command 0x04, still needs hardware confirmation">ANT</button>
+              <button class="pb pb-safe" onclick="sendButton('c-')" title="◄C — documented command 0x07, still needs hardware confirmation"><span class="pb-sym">◄</span>C</button>
+              <button class="pb pb-safe" onclick="sendButton('c+')" title="C► — documented command 0x08, still needs hardware confirmation">C<span class="pb-sym">►</span></button>
+              <!-- row 3 -->
+              <button class="pb pb-safe" onclick="sendButton('band-')" title="◄BAND — documented command 0x02, still needs hardware confirmation"><span class="pb-sym">◄</span>BND</button>
+              <button class="pb pb-safe" onclick="sendButton('band+')" title="BAND► — documented command 0x03, still needs hardware confirmation">BND<span class="pb-sym">►</span></button>
+              <button class="pb pb-safe" onclick="sendButton('tune')" title="TUNE — documented command 0x09, still needs hardware confirmation">TUNE</button>
+            </div>
+
+            <!-- Indicators: AL TUNE SET (horizontal row) -->
+            <div class="led-strip-h" style="margin-top:8px;">
+              <div class="led-row">
+                <div class="led led-off" id="led-al"></div>
+                <span class="led-label">AL</span>
+              </div>
+              <div class="led-row">
+                <div class="led led-off" id="led-tune"></div>
+                <span class="led-label">TUNE</span>
+              </div>
+              <div class="led-row">
+                <div class="led led-off" id="led-set"></div>
+                <span class="led-label">SET</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- ── CENTER: display + telemetry ── -->
+          <div class="panel-1k3-center">
+            <div class="display-bezel">
+              <img id="screen-panel" alt="SPE display">
+            </div>
+
+            <!-- Status row -->
+            <div class="panel-status-row">
+              <span id="source-badge-panel" class="source-tag source-unknown">–</span>
+              <span id="seq-badge-panel" class="seq-badge"></span>
+            </div>
+          </div>
+
+          <!-- ── RIGHT cluster ── -->
+          <div class="panel-cluster-1k3">
+            <div class="cluster-section-title">Controls</div>
+
+            <!-- 3×3 grid: ◄▲ ▼► ON / CAT DISP OFF / SET PWR OP -->
+            <!-- API nav aliases remain documented for the combined keys: sendButton('up') maps to ◄▲ and sendButton('down') maps to ▼►. -->
+            <div class="btn-grid-3x3">
+              <!-- row 1 -->
+              <button class="pb pb-safe" onclick="sendButton('left')" title="◄▲ left/up navigation key (code 0x0f)"><span class="pb-sym">◄▲</span></button>
+              <button class="pb pb-safe" onclick="sendButton('right')" title="▼► right/down navigation key (code 0x10)"><span class="pb-sym">▼►</span></button>
+              <button class="pb pb-safe" onclick="sendWake()" title="ON — experimental wake path using FTDI DTR/RTS control lines; not a normal front-panel button command">ON</button>
+              <!-- row 2 -->
+              <button class="pb pb-safe" onclick="sendButton('cat')" title="CAT — documented command 0x0e, still needs hardware confirmation">CAT</button>
+              <button class="pb pb-safe" onclick="sendButton('display')" title="DISPLAY — documented command 0x0c, still needs hardware confirmation">DISP</button>
+              <button class="pb pb-safe" onclick="sendButton('off')" title="OFF — documented switch-off command 0x0a, still needs hardware confirmation">OFF</button>
+              <!-- row 3 -->
+              <button class="pb pb-safe" onclick="sendButton('set')" title="SET — confirm / enter">SET</button>
+              <button class="pb pb-safe" onclick="sendButton('power')" title="PWR — documented command 0x0b, still needs hardware confirmation">PWR</button>
+              <button class="pb pb-safe" onclick="sendButton('operate')" title="OP — documented command 0x0d, still needs hardware confirmation">OP</button>
+            </div>
+
+            <!-- Indicators: ON OP TX (horizontal row) -->
+            <div class="led-strip-h" style="margin-top:8px;">
+              <div class="led-row">
+                <div class="led led-off" id="led-on"></div>
+                <span class="led-label">ON</span>
+              </div>
+              <div class="led-row">
+                <div class="led led-off" id="led-op"></div>
+                <span class="led-label">OP</span>
+              </div>
+              <div class="led-row">
+                <div class="led led-off" id="led-tx"></div>
+                <span class="led-label">TX</span>
+              </div>
+            </div>
+          </div>
+
+        </div><!-- /panel-1k3-body -->
+
+        <div id="panel-action-feedback" class="action-feedback info"></div>
+
+      </div><!-- /panel-1k3 -->
+    </template>

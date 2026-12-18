@@ -1,0 +1,38 @@
+<template id="watch-layout-glance-template"><section class="dashboard-skin skin-glance" aria-label="Glance amp display">
+  <div class="top">
+    <span class="band" id="glance-band"></span>
+    <span class="freq" id="glance-freq"></span>
+    <span class="lamp" id="glance-ant"></span>
+    <span class="lamp" id="glance-level"></span>
+    <span class="lamp warn" id="glance-warn">WARN</span>
+    <span class="lamp" id="glance-operate">OPERATE</span>
+    <span class="lamp tx" id="glance-tx">TX</span>
+  </div>
+
+  <div class="main">
+    <div class="power">
+      <div class="label">Output power</div>
+      <div class="big"><span id="glance-pwr"></span><span class="unit">W</span></div>
+      <div class="bar">
+        <div class="fill" id="glance-pwr-fill"></div>
+        <div class="redzone"></div>
+        <div class="peak" id="glance-pwr-peak"></div>
+      </div>
+      <div class="scale"></div>
+    </div>
+    <div class="swr">
+      <div class="label">SWR</div>
+      <div class="big" id="glance-swr"></div>
+      <div class="bar"><div class="fill" id="glance-swr-fill"></div></div>
+      <div class="scale abs"><span style="left:0">1.0</span><span style="left:50%">1.5</span><span style="left:75%">2.0</span><span style="left:100%">3.0</span></div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div><span class="label">PA temp</span><b id="glance-temp"></b></div>
+    <div><span class="label">PA current</span><b id="glance-id"></b></div>
+    <div><span class="label">PA supply</span><b id="glance-vpa"></b></div>
+    <div><span class="label">Antenna SWR</span><b id="glance-aswr"></b></div>
+  </div>
+
+  <span class="contact" role="status"></span><div class="faults" role="status"></div></section></template>

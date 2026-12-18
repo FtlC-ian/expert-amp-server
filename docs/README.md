@@ -4,6 +4,9 @@ This directory holds the detailed project documentation. Keep the root `README.m
 
 ## Start here
 
+- [Windows x64 installation](INSTALL_WINDOWS.md)
+- [Watch layouts and kiosk displays](UI.md)
+
 - [`INSTALL_PI.md`](INSTALL_PI.md) — Raspberry Pi / radio-host install path, service unit, config, sanity checks, and caveats.
 - [`PROTOCOL.md`](PROTOCOL.md) — SPE protocol notes, display-frame assumptions, protocol-native status authority, and action transport caveats.
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) — package layout, server data flow, endpoint map, and current implementation notes.

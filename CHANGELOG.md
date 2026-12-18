@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.5.2 - 2026-12-18
+
+Windows installer release. Tested on bare-metal Windows 11 with an Expert 1.3K-FA over USB (FTDI): live status, dashboard restart, automatic reconnect, reboot and wake handoff.
+
+### Added
+
+- Add a Windows x64 installer (`expert-amp-server_v0.5.2_windows_setup.exe`). It runs the server as a background service under the low-privilege LocalService account, with delayed automatic start at boot. It adds a Start menu dashboard shortcut and an optional Private-network-only firewall rule for phone and LAN access. Upgrades keep settings; uninstall removes the service and firewall rule and keeps settings and logs. See [docs/INSTALL_WINDOWS.md](docs/INSTALL_WINDOWS.md).
+- Add Classic, Glance and Strip read-only displays, kiosk and night modes, and model-specific meter ranges. Front Panel and Operator still allow control in kiosk mode.
+
+### Changed
+
+- `serialAssertDTR` and `serialAssertRTS` now default to off when absent. Holding these lines high made some amplifiers power straight back on after being switched off; the separate **Wake** action still pulses them when you want to power on. The server also requests the lines low when it opens the port, and still connects normally through serial bridges and virtual ports that don't support these lines.
+
+### Fixed
+
+- On Windows, wake no longer fails with "Serial port busy": live reading now releases the port and waits for its workers before the wake opens it, and reading resumes automatically afterwards.
+- On Windows, a system shutdown is now a clean service stop instead of a reported failure that made Windows restart the service while shutting down.
+- Fixed a rare problem where closing a raw serial passthrough connection could leave the amplifier's serial port in use, so the next connection or command was refused.
+
+### Upgrade notes
+
+- The new DTR/RTS default only applies when the settings are absent. If your saved config already contains `"serialAssertDTR": true` or `"serialAssertRTS": true` (for example because you saved the Settings page before), they stay on. In **Settings**, untick **Assert DTR during normal operation** and **Assert RTS during normal operation**, save, and restart the server if you want the new behaviour.
+- The Windows installer is not code-signed yet, so SmartScreen may warn about an unrecognized app.
+- If phones or other computers can't reach the dashboard on Windows, Windows has probably marked the network as Public. The firewall rule only opens on Private networks; see the Windows install guide.
+
 ## v0.5.1 - 2026-11-24
 
 Armed passthrough, client idle timeout, and display temperature warning release, with updated SPE-LAN-UNIT transport evidence. No new hardware qualification is claimed.

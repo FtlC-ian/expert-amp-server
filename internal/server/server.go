@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image/color"
 	"image/png"
+	"io/fs"
 	"net/http"
 	"strings"
 	"sync"
@@ -35,6 +36,7 @@ type VersionInfo struct {
 
 type Options struct {
 	IndexHTML          []byte
+	StaticFS           fs.FS
 	DocsHTML           []byte
 	OpenAPIJSON        []byte
 	ROM                *font.ROM
@@ -187,6 +189,16 @@ func selectedVersion(opts Options) VersionInfo {
 func NewHandler(opts Options) http.Handler {
 	mux := http.NewServeMux()
 	registerMenuDebugRoutes(mux, opts)
+	if opts.StaticFS != nil {
+		assets := http.FileServer(http.FS(opts.StaticFS))
+		mux.Handle("/web/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "no-cache")
+			if strings.HasSuffix(r.URL.Path, ".webmanifest") {
+				w.Header().Set("Content-Type", "application/manifest+json")
+			}
+			assets.ServeHTTP(w, r)
+		}))
+	}
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {

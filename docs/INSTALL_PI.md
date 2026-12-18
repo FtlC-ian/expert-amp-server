@@ -42,11 +42,11 @@ For 32-bit Pi targets, use `GOOS=linux GOARCH=arm GOARM=7`. The production box u
 
 ## Copy to the Pi
 
-Official release assets are raw binaries, not archives: select `expert-amp-server_v0.5.1_linux_arm64` for a 64-bit ARM Pi or `expert-amp-server_v0.5.1_linux_arm_v7` for ARMv7. Download `SHA256SUMS`, `config.example.json`, and `expert-amp-server.service` from the same release. In that directory, check the files you downloaded before installing (a full `sha256sum -c SHA256SUMS` requires all six listed files):
+Official release assets are raw binaries, not archives: select `expert-amp-server_v0.5.2_linux_arm64` for a 64-bit ARM Pi or `expert-amp-server_v0.5.2_linux_arm_v7` for ARMv7. Download `SHA256SUMS`, `config.example.json`, and `expert-amp-server.service` from the same release. In that directory, check the files you downloaded before installing (a full `sha256sum -c SHA256SUMS` requires every listed file):
 
 ```bash
-grep -E ' (expert-amp-server_v0\.5\.1_linux_arm64|config\.example\.json|expert-amp-server\.service)$' SHA256SUMS | sha256sum -c -
-cp expert-amp-server_v0.5.1_linux_arm64 expert-amp-server
+grep -E ' (expert-amp-server_v0\.5\.2_linux_arm64|config\.example\.json|expert-amp-server\.service)$' SHA256SUMS | sha256sum -c -
+cp expert-amp-server_v0.5.2_linux_arm64 expert-amp-server
 chmod +x expert-amp-server
 ```
 
@@ -72,6 +72,16 @@ Example serial path from the development station:
 The service user must be able to open the serial device. On many Linux systems that means adding the user to the `dialout` group or running under a service account that already has serial permissions.
 
 Key config fields for a live amp setup are represented in [`packaging/config/config.example.json`](../packaging/config/config.example.json). Copy it, then edit `serialPort` for the target host.
+
+`serialAssertDTR` and `serialAssertRTS` now default to `false` when absent, and
+the starter config explicitly sets both to `false`. Holding the lines asserted
+can power some amps straight back on after shutdown; telemetry works with both
+off. Existing explicit `true` or `false` values are preserved. To disable them
+on an existing install, uncheck **Assert DTR during normal operation** and
+**Assert RTS during normal operation** in **Settings**,
+save, and restart the server. The systemd unit does not override these settings.
+**Wake** opens a separate port and pulses the lines, then ingest reopens with
+the configured values.
 
 ### Network serial and SPE-LAN-UNIT
 

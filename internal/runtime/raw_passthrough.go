@@ -45,8 +45,9 @@ type RawPassthroughHandle struct {
 	source *SerialSource
 	port   serial.Port
 
-	closeOnce sync.Once
-	closeFn   func()
+	interruptOnce sync.Once
+	closeOnce     sync.Once
+	closeFn       func()
 
 	statusDecoder  *protocol.StatusStreamDecoder
 	displayDecoder *protocol.DisplayStreamDecoder
@@ -198,11 +199,8 @@ func (s *SerialSource) BeginRawPassthrough(ctx context.Context) (*RawPassthrough
 		startedAt:      time.Now(),
 	}
 	handle.closeFn = func() {
-		_ = port.Close()
-		// Release lifecycleMu before clearing the flag. The other order leaves a
-		// window where the flag reads false while lifecycleMu is still held, so a
-		// concurrent SendWake passes the gate and then blocks on lifecycleMu --
-		// while holding the actuation coordinator's mutex.
+		handle.Interrupt()
+		// Keep the lease claim until lifecycle and write ownership are restored.
 		s.lifecycleMu.Unlock()
 		s.writeMu.Lock()
 		s.rawPassthroughActive = false
@@ -227,6 +225,12 @@ func (s *SerialSource) StatusPollingActive() bool {
 	default:
 		return false
 	}
+}
+
+// Interrupt unblocks bridge I/O without releasing serial ownership. The
+// caller must join both forwarding workers before calling Close.
+func (h *RawPassthroughHandle) Interrupt() {
+	h.interruptOnce.Do(func() { _ = h.port.Close() })
 }
 
 // Close ends the session, returns the port to the internal read loop and lets

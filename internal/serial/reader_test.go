@@ -2,10 +2,54 @@ package serial
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
+
+	goserial "go.bug.st/serial"
 )
+
+func TestOpenRealPortRequestsIdleLowBits(t *testing.T) {
+	original := openSerialPort
+	t.Cleanup(func() { openSerialPort = original })
+	want := &goserialPortStub{}
+	calls := 0
+	openSerialPort = func(name string, mode *goserial.Mode) (goserial.Port, error) {
+		calls++
+		if name != "test-port" || mode.BaudRate != 57600 {
+			t.Fatalf("open arguments: %q %+v", name, mode)
+		}
+		if mode.InitialStatusBits == nil || mode.InitialStatusBits.DTR || mode.InitialStatusBits.RTS {
+			t.Fatalf("initial modem bits must explicitly request false/false: %+v", mode.InitialStatusBits)
+		}
+		return want, nil
+	}
+	got, err := (OpenRealPort{}).Open("test-port", 57600)
+	if err != nil || calls != 1 {
+		t.Fatalf("Open: calls=%d err=%v", calls, err)
+	}
+	if real, ok := got.(*RealPort); !ok || real.Port != want {
+		t.Fatalf("Open returned %v instead of wrapped library port", got)
+	}
+}
+
+func TestOpenRealPortDoesNotRetryUnclassifiedErrors(t *testing.T) {
+	original := openSerialPort
+	t.Cleanup(func() { openSerialPort = original })
+	want := errors.New("error getting modem bits status: unrelated untyped error")
+	calls := 0
+	openSerialPort = func(string, *goserial.Mode) (goserial.Port, error) {
+		calls++
+		return nil, want
+	}
+	got, err := (OpenRealPort{}).Open("test-port", 115200)
+	if got != nil || err != want || calls != 1 {
+		t.Fatalf("unexpected retry/result: port=%v err=%v calls=%d", got, err, calls)
+	}
+}
+
+type goserialPortStub struct{ goserial.Port }
 
 // mockPort implements Port for testing.
 type mockPort struct {

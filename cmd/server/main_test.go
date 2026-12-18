@@ -241,7 +241,7 @@ func TestWatchUIUsesRuntimeRenderByDefault(t *testing.T) {
 	if res.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", res.Code, http.StatusOK)
 	}
-	body := res.Body.String()
+	body := pageWithAssets(t, h, res.Body.String())
 	if strings.Contains(body, `src="/api/v1/display/render.png?scale=4"`) {
 		t.Fatalf("watch page should not hardcode an initial runtime render src anymore: %q", body)
 	}
@@ -285,7 +285,7 @@ func TestWatchUIHasPanelLayoutAndOperatorAlternate(t *testing.T) {
 	if res.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", res.Code, http.StatusOK)
 	}
-	body := res.Body.String()
+	body := pageWithAssets(t, h, res.Body.String())
 
 	// Panel and operator layouts must be in the HTML.
 	if !htmlHasID(body, "layout-panel") {
@@ -554,7 +554,7 @@ func TestWatchUIHasSafeButtonControls(t *testing.T) {
 	if res.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", res.Code, http.StatusOK)
 	}
-	body := res.Body.String()
+	body := pageWithAssets(t, h, res.Body.String())
 
 	// The documented wired actions should appear as active sendButton targets in the page.
 	for _, action := range []string{"left", "right", "set", "display", "input", "antenna", "band-", "band+", "l-", "l+", "c-", "c+", "tune", "off", "power", "operate", "cat"} {
@@ -606,7 +606,7 @@ func TestWatchUIHasTelemetryPolling(t *testing.T) {
 	if res.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", res.Code, http.StatusOK)
 	}
-	body := res.Body.String()
+	body := pageWithAssets(t, h, res.Body.String())
 
 	// page must still fetch the snapshot for metadata/fallback behavior
 	if !strings.Contains(body, "/api/v1/runtime/snapshot") {
@@ -652,7 +652,7 @@ func TestWatchUIBlockedActionsDeclaredHonestly(t *testing.T) {
 	if res.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", res.Code, http.StatusOK)
 	}
-	body := res.Body.String()
+	body := pageWithAssets(t, h, res.Body.String())
 
 	// must carry a human-readable note that blocked actions are unavailable
 	if !strings.Contains(body, "Not available") {
@@ -744,7 +744,7 @@ func TestSettingsPageHasAllConfigFields(t *testing.T) {
 	if res.Code != http.StatusOK {
 		t.Fatalf("status = %d", res.Code)
 	}
-	body := res.Body.String()
+	body := pageWithAssets(t, h, res.Body.String())
 
 	// Every config-backed field the settings page wires to the API must be present.
 	for _, id := range []string{
@@ -822,7 +822,7 @@ func TestSettingsPageHasGuardedMenuDebugWizard(t *testing.T) {
 	if res.Code != http.StatusOK {
 		t.Fatalf("status = %d", res.Code)
 	}
-	body := res.Body.String()
+	body := pageWithAssets(t, h, res.Body.String())
 
 	for _, id := range []string{
 		"menu-debug-card",
@@ -1098,5 +1098,92 @@ func TestSettingsEndpointPollingModeChangeNeedsRestart(t *testing.T) {
 	}
 	if body.Message != "settings saved, restart the server for runtime changes to take effect" {
 		t.Fatalf("Message = %q, want restart-needed runtime note", body.Message)
+	}
+}
+
+// Keep source-contract checks at the HTTP boundary after externalizing scripts.
+func pageWithAssets(t *testing.T, h http.Handler, page string) string {
+	t.Helper()
+	for _, match := range regexp.MustCompile(`<script src="([^"]+)"></script>`).FindAllStringSubmatch(page, -1) {
+		res := httptest.NewRecorder()
+		h.ServeHTTP(res, httptest.NewRequest(http.MethodGet, match[1], nil))
+		if res.Code != http.StatusOK {
+			t.Fatalf("script %s: status %d", match[1], res.Code)
+		}
+		page = strings.ReplaceAll(page, match[0], "<script>"+res.Body.String()+"</script>")
+	}
+	return page
+}
+func TestEmbeddedAssetHTTPContract(t *testing.T) {
+	mgr, err := config.NewManager(filepath.Join(t.TempDir(), "config.json"), ":8088")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, _, _, _, _ := newServer(mgr, 250*time.Millisecond, func() {})
+	for _, tc := range []struct{ path, mime string }{{"/web/shared.js", "javascript"}, {"/web/shared.css", "text/css"}, {"/web/layouts/panel.html", "text/html"}} {
+		res := httptest.NewRecorder()
+		h.ServeHTTP(res, httptest.NewRequest("GET", tc.path, nil))
+		if res.Code != 200 || !strings.Contains(res.Header().Get("Content-Type"), tc.mime) || res.Header().Get("Cache-Control") != "no-cache" {
+			t.Errorf("%s: status=%d headers=%v", tc.path, res.Code, res.Header())
+		}
+	}
+	res := httptest.NewRecorder()
+	h.ServeHTTP(res, httptest.NewRequest("GET", "/web/missing.js", nil))
+	if res.Code != 404 {
+		t.Errorf("missing asset: %d", res.Code)
+	}
+}
+
+func TestDashboardLayoutsAndInstallationAssets(t *testing.T) {
+	page, err := loadWebPage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, metadata := range []string{`name="apple-mobile-web-app-capable" content="yes"`, `name="apple-mobile-web-app-status-bar-style" content="black-translucent"`, `viewport-fit=cover`, `rel="manifest" href="/web/manifest.webmanifest"`, `rel="apple-touch-icon" href="/web/icon-192.png"`} {
+		if !strings.Contains(string(page), metadata) {
+			t.Errorf("missing installation metadata %q", metadata)
+		}
+	}
+	for _, name := range []string{"classic", "glance", "strip"} {
+		if !htmlHasID(string(page), "layout-"+name) || !htmlHasID(string(page), "watch-layout-"+name+"-template") {
+			t.Errorf("%s layout has no mounted template", name)
+		}
+		fragment, err := webFS.ReadFile("web/layouts/" + name + ".html")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(fragment), "<button") || strings.Contains(string(fragment), "onclick") {
+			t.Errorf("%s must be display only", name)
+		}
+	}
+	mgr, err := config.NewManager(filepath.Join(t.TempDir(), "config.json"), ":8088")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, _, _, _, _ := newServer(mgr, 250*time.Millisecond, func() {})
+	res := httptest.NewRecorder()
+	h.ServeHTTP(res, httptest.NewRequest("GET", "/web/manifest.webmanifest", nil))
+	if res.Code != 200 || !strings.Contains(res.Header().Get("Content-Type"), "manifest+json") {
+		t.Fatalf("manifest HTTP: %d %v", res.Code, res.Header())
+	}
+	var manifest struct {
+		StartURL string `json:"start_url"`
+		Display  string `json:"display"`
+		Icons    []struct {
+			Src string `json:"src"`
+		}
+	}
+	if err := json.Unmarshal(res.Body.Bytes(), &manifest); err != nil {
+		t.Fatal(err)
+	}
+	if manifest.StartURL != "/?kiosk=1&layout=classic" || manifest.Display != "standalone" || len(manifest.Icons) < 2 {
+		t.Fatalf("invalid installation manifest: %+v", manifest)
+	}
+	for _, icon := range manifest.Icons {
+		res := httptest.NewRecorder()
+		h.ServeHTTP(res, httptest.NewRequest("GET", icon.Src, nil))
+		if res.Code != 200 || res.Header().Get("Content-Type") != "image/png" {
+			t.Errorf("icon %s: %d %v", icon.Src, res.Code, res.Header())
+		}
 	}
 }

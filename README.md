@@ -15,6 +15,9 @@ It is meant for radio-side computers like a Raspberry Pi, an Apache Labs ANAN G2
 - Ships a bootstrappable Node-RED dashboard example.
 - Includes Raspberry Pi/systemd install notes and a release build helper.
 
+- [Windows x64 installation](docs/INSTALL_WINDOWS.md)
+- [Watch layouts and kiosk displays](docs/UI.md)
+
 ## What you need
 
 - An SPE Expert amplifier. Development and fan-control hardware testing use a First Series Expert 1.3K-FA. Users have also reported the server working on Expert 1.5K-FA and 2K-FA amplifiers; one 2K-FA installation uses the confirmed 57600 troubleshooting fallback.
@@ -62,7 +65,9 @@ Open <http://localhost:8088/>.
 
 If no serial port is configured, the app starts in setup/fixture mode and the Settings tab lets you enter a persistent config. For real installs, prefer an explicit config path; see the Raspberry Pi install guide.
 
-The advanced `serialAssertDTR` and `serialAssertRTS` settings default to `true` when absent. Set them to `false` for transports such as PTYs or network serial bridges that do not support modem-control ioctls; explicit `false` values remain preserved across settings saves and restarts.
+`serialAssertDTR` and `serialAssertRTS` default to `false` when absent. Explicit saved `true` or `false` values are preserved. Holding these lines asserted can power some amps (including the 1.3K-FA) straight back on after shutdown. To turn them off in an existing config, uncheck **Assert DTR during normal operation** and **Assert RTS during normal operation** in **Settings**, save, and restart the server. The dedicated **Wake** action opens its own port and pulses the lines; ingest then reopens with the configured values. Telemetry has been verified on real hardware with both off.
+
+Windows applies the idle-low request during port setup. Linux and macOS clear the lines after opening, so a brief high pulse during open is still possible. Transports such as PTYs or network serial bridges that reject modem-bit ioctls are retried without initial modem-bit control; with both settings off, ingest does not require those ioctls.
 
 For network serial, see the install guide's [SPE-LAN-UNIT firmware evidence and limitations](docs/INSTALL_PI.md#network-serial-and-spe-lan-unit). Direct USB is recommended where practical.
 
@@ -267,7 +272,7 @@ Start here:
 ## Build release artifacts
 
 ```bash
-VERSION=v0.5.1 CHANNEL=release packaging/scripts/build-release.sh
+VERSION=v0.5.2 CHANNEL=release packaging/scripts/build-release.sh
 ```
 
 The release helper builds Linux ARM64, ARMv7, AMD64, and macOS ARM64 by default, injects build metadata, and copies the sample config plus systemd unit into `dist/` with `SHA256SUMS`. Build from a clean, reviewed commit into an empty output directory; see the [release checklist](docs/release/READINESS.md) for verification and publication boundaries. Set `TARGETS="linux/arm64"` for a Pi-only development build.

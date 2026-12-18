@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -64,8 +65,8 @@ func DefaultSerialSourceConfig(port string) SerialSourceConfig {
 		StatusPollCommandEnabled:  true,
 		StatusPollCommandInterval: 125 * time.Millisecond,
 		StatusPollCommandFrameHex: hex.EncodeToString(protocol.StatusPollCommand),
-		AssertDTR:                 true,
-		AssertRTS:                 true,
+		AssertDTR:                 false,
+		AssertRTS:                 false,
 		MinFrameLen:               64,
 		MaxBuffer:                 8192,
 		TemperatureUnitFn:         func() string { return tempunit.Celsius },
@@ -130,11 +131,7 @@ type SerialSource struct {
 	reconnectNow         chan struct{}
 
 	writeMu sync.Mutex
-	// rawPassthroughActive is read and written only while writeMu is held. Both
-	// SendWake and writeFrameForSerialSession take writeMu before touching
-	// lifecycleMu, so checking it here is race-free and lets them fail fast
-	// instead of blocking on a lifecycleMu that a passthrough session holds for
-	// its entire, externally controlled duration.
+	// rawPassthroughActive protects writes under writeMu; wake uses the lease claim.
 	rawPassthroughActive bool
 	// rawPassthroughClaim serializes passthrough sessions themselves so a second
 	// concurrent client is rejected rather than queued.
@@ -153,7 +150,10 @@ type SerialSource struct {
 	haveUnknownFlags bool
 
 	// cancel stops the background read loop.
-	cancel context.CancelFunc
+	cancel       context.CancelFunc
+	runMu        sync.Mutex
+	workersDone  chan struct{}
+	writeWorkers sync.WaitGroup
 }
 
 // NewSerialSource creates a SerialSource. Call [SerialSource.Start] to begin
@@ -172,16 +172,53 @@ func NewSerialSource(cfg SerialSourceConfig, opener serial.PortOpener, initial U
 // Start begins the background serial read loop. It returns immediately; the
 // loop runs until [SerialSource.Stop] is called or a fatal error occurs.
 func (s *SerialSource) Start(ctx context.Context) {
+	s.runMu.Lock()
+	defer s.runMu.Unlock()
+	if s.workersDone != nil {
+		select {
+		case <-s.workersDone:
+		default:
+			return
+		}
+	}
 	ctx, s.cancel = context.WithCancel(ctx)
-	go s.readLoop(ctx)
-	go s.safetyContactLoop(ctx)
+	done := make(chan struct{})
+	s.workersDone = done
+	go func() {
+		var workers sync.WaitGroup
+		workers.Add(2)
+		go func() { defer workers.Done(); s.readLoop(ctx) }()
+		go func() { defer workers.Done(); s.safetyContactLoop(ctx) }()
+		workers.Wait()
+		close(done)
+	}()
 }
 
 // Stop signals the background read loop to exit and waits for it.
-func (s *SerialSource) Stop() {
+func (s *SerialSource) Stop() error {
+	s.runMu.Lock()
+	defer s.runMu.Unlock()
 	if s.cancel != nil {
 		s.cancel()
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), s.ioTimeout())
+	defer cancel()
+	if err := lockForRetirement(ctx, &s.lifecycleMu); err != nil {
+		return err
+	}
+	err := s.retireCurrentSessionForReason(ctx, "shutdown")
+	s.lifecycleMu.Unlock()
+	if err != nil {
+		return err
+	}
+	if s.workersDone != nil {
+		select {
+		case <-s.workersDone:
+		case <-ctx.Done():
+			return fmt.Errorf("wait for serial workers: %w", ctx.Err())
+		}
+	}
+	return nil
 }
 
 // Poll returns the most recently decoded display frame as a runtime Update.
@@ -308,15 +345,11 @@ func (s *SerialSource) sendButton(ctx context.Context, action api.ButtonAction, 
 }
 
 func (s *SerialSource) SendWake(ctx context.Context) (api.ActionResult, error) {
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
-	// Checked under writeMu and before lifecycleMu: a passthrough session holds
-	// lifecycleMu for as long as its client stays connected, so acquiring it
-	// here would block this call, and with it every actuation path that waits
-	// behind the coordinator mutex this call is invoked under.
-	if s.rawPassthroughActive {
+	// Fail fast during a lease without holding writeMu across reader shutdown.
+	if !s.rawPassthroughClaim.TryLock() {
 		return api.ActionResult{Name: "wake", Queued: false, Sent: false, Transport: "serial-live-wake"}, transport.RawPassthroughActiveError()
 	}
+	defer s.rawPassthroughClaim.Unlock()
 	s.lifecycleMu.Lock()
 	defer func() {
 		s.lifecycleMu.Unlock()
@@ -366,6 +399,8 @@ func (s *SerialSource) readLoop(ctx context.Context) {
 		opener = serial.OpenRealPort{}
 	}
 
+	openBackoff := s.reconnectBackoff()
+	lastLoggedError := ""
 	for {
 		if ctx.Err() != nil {
 			s.connected.Store(false)
@@ -384,10 +419,12 @@ func (s *SerialSource) readLoop(ctx context.Context) {
 		if err != nil {
 			err = fmt.Errorf("open serial %s: %w", serialCfg.Port, err)
 		} else {
+			port = &closeOncePort{Port: port}
 			generation, done = s.beginSession(port)
 		}
 		s.lifecycleMu.Unlock()
 		if err == nil {
+			openBackoff = s.reconnectBackoff()
 			decoder := protocol.NewDisplayStreamDecoder(protocol.StreamDecoderConfig{
 				MinFrameLen: s.cfg.MinFrameLen,
 				MaxBuffer:   s.cfg.MaxBuffer,
@@ -403,14 +440,20 @@ func (s *SerialSource) readLoop(ctx context.Context) {
 		}
 		s.connected.Store(false)
 		s.setTransportErr(err.Error())
-		log.Printf("serial source read error: %v", err)
+		if err.Error() != lastLoggedError {
+			log.Printf("serial source read error: %v", err)
+			lastLoggedError = err.Error()
+		}
 
 		// Backoff before reconnect.
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(s.reconnectBackoff()):
+		case <-time.After(openBackoff):
 		case <-s.reconnectNow:
+		}
+		if runtime.GOOS == "windows" && generation == 0 {
+			openBackoff = min(openBackoff*2, 10*time.Second)
 		}
 	}
 }
@@ -529,7 +572,9 @@ func (s *SerialSource) writeFrameForSerialSession(ctx context.Context, frame []b
 	}
 
 	written := make(chan error, 1)
+	s.writeWorkers.Add(1)
 	go func(port serial.Port) {
+		defer s.writeWorkers.Done()
 		_, err := port.Write(frame)
 		if err != nil {
 			written <- fmt.Errorf("write button frame: %w", err)
@@ -583,13 +628,20 @@ func (s *SerialSource) beginSession(port serial.Port) (uint64, chan struct{}) {
 }
 
 func (s *SerialSource) endSession(generation uint64, done chan struct{}) {
+	s.writeMu.Lock()
 	s.portMu.Lock()
 	if s.portGeneration == generation {
 		s.port = nil
-		s.portDone = nil
 	}
 	s.portMu.Unlock()
+	s.writeMu.Unlock()
+	s.writeWorkers.Wait()
+	s.portMu.Lock()
+	if s.portGeneration == generation {
+		s.portDone = nil
+	}
 	close(done)
+	s.portMu.Unlock()
 }
 
 func (s *SerialSource) retirePortIfCurrent(port serial.Port) {
@@ -606,10 +658,30 @@ func (s *SerialSource) retireCurrentSession(ctx context.Context) error {
 	return s.retireCurrentSessionForReason(ctx, "wake")
 }
 
-// retireCurrentSessionForReason closes the live port and waits for the read loop
-// that owns it to unwind, so the caller can take exclusive control of the
-// device. reason appears in error text only.
+// A lease or canceled write may be stuck in driver Close. Never leave a
+// goroutine queued to take ownership after the retirement deadline.
+func lockForRetirement(ctx context.Context, mu *sync.Mutex) error {
+	if mu.TryLock() {
+		return nil
+	}
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("wait for serial ownership: %w", ctx.Err())
+		case <-ticker.C:
+			if mu.TryLock() {
+				return nil
+			}
+		}
+	}
+}
+
 func (s *SerialSource) retireCurrentSessionForReason(ctx context.Context, reason string) error {
+	if err := lockForRetirement(ctx, &s.writeMu); err != nil {
+		return err
+	}
 	s.portMu.Lock()
 	port := s.port
 	done := s.portDone
@@ -618,19 +690,29 @@ func (s *SerialSource) retireCurrentSessionForReason(ctx context.Context, reason
 		s.connected.Store(false)
 	}
 	s.portMu.Unlock()
+	s.writeMu.Unlock()
 	if port == nil && done == nil {
 		return nil
 	}
+	wait := time.NewTimer(s.sessionRetireTimeout())
+	defer wait.Stop()
 	if port != nil {
-		if err := port.Close(); err != nil {
-			return fmt.Errorf("close live serial session for %s: %w", reason, err)
+		closed := make(chan error, 1)
+		go func() { closed <- port.Close() }()
+		select {
+		case err := <-closed:
+			if err != nil {
+				return fmt.Errorf("close live serial session for %s: %w", reason, err)
+			}
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-wait.C:
+			return errors.New("timeout closing live serial session")
 		}
 	}
 	if done == nil {
 		return nil
 	}
-	wait := time.NewTimer(s.sessionRetireTimeout())
-	defer wait.Stop()
 	select {
 	case <-done:
 		return nil
@@ -1145,6 +1227,17 @@ func (s *SerialSource) sessionRetireTimeout() time.Duration {
 		return s.ioTimeout()
 	}
 	return timeout
+}
+
+type closeOncePort struct {
+	serial.Port
+	once sync.Once
+	err  error
+}
+
+func (p *closeOncePort) Close() error {
+	p.once.Do(func() { p.err = p.Port.Close() })
+	return p.err
 }
 
 func timeoutForContext(ctx context.Context) time.Duration {
