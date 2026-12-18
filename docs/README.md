@@ -4,7 +4,7 @@ This directory holds the detailed project documentation. Keep the root `README.m
 
 ## Start here
 
-- [Windows x64 installation](INSTALL_WINDOWS.md)
+- [Windows x64 installation](INSTALL_WINDOWS.md): download the installer, open the dashboard, and connect the amp over USB.
 - [Watch layouts and kiosk displays](UI.md)
 
 - [`INSTALL_PI.md`](INSTALL_PI.md) — Raspberry Pi / radio-host install path, service unit, config, sanity checks, and caveats.
