@@ -1,6 +1,7 @@
 param(
     [ValidateSet('Build', 'Smoke')]
     [string]$Mode = 'Build',
+    [switch]$VerifyPayload,
     [switch]$Cleanup
 )
 $ErrorActionPreference = 'Stop'
@@ -30,7 +31,7 @@ function Wait-Ready {
         try {
             $response = Invoke-WebRequest -UseBasicParsing -Uri $url -TimeoutSec 2
             $body = $response.Content | ConvertFrom-Json
-            if ($response.StatusCode -eq 200 -and $body.data.version -eq $version -and (Get-Service $name).Status -eq 'Running') { return }
+            if ($response.StatusCode -eq 200 -and $body.data.version -ceq $version -and (Get-Service $name).Status -eq 'Running') { return }
         } catch { }
         Start-Sleep -Seconds 1
     }
@@ -88,8 +89,19 @@ if (Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue) { thro
 $tools = Join-Path $env:CI_PROJECT_DIR '.inno'
 New-Item -ItemType Directory -Force $tools | Out-Null
 $setup = (Resolve-Path "dist/expert-amp-server_${version}_windows_setup.exe").Path
+if ($VerifyPayload) {
+    $standalone = "dist/expert-amp-server_${version}_windows_amd64.exe"
+    $expectedHash = (Get-FileHash -LiteralPath $standalone -Algorithm SHA256).Hash
+}
 Set-Content -Path "$tools/owns-install" -Value $env:CI_JOB_ID
 Run-Installer $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$env:CI_PROJECT_DIR\dist\windows-install.log`""
+if ($VerifyPayload) {
+    $installed = Join-Path $install 'expert-amp-server.exe'
+    if ((Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash -ne $expectedHash) {
+        throw 'Installed executable differs from standalone release executable'
+    }
+    Write-Host "PASS installed executable SHA256 $expectedHash"
+}
 Wait-Ready
 $service = Get-CimInstance Win32_Service -Filter "Name='$name'"
 if ($service.StartName -ne 'NT AUTHORITY\LocalService') { throw 'Wrong service identity' }
@@ -123,3 +135,6 @@ if (Get-NetTCPConnection -State Listen -LocalPort 8088 -ErrorAction SilentlyCont
 if (Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue) { throw 'Firewall rule remains after uninstall' }
 if (-not (Test-Path "$data\config.json") -or -not (Test-Path "$data\logs\server.log")) { throw 'Uninstall did not preserve config and logs' }
 Write-Host 'PASS uninstall: no service, listener, or firewall rule; config and logs preserved'
+if ($VerifyPayload -and (Get-FileHash -LiteralPath $standalone -Algorithm SHA256).Hash -ne $expectedHash) {
+    throw 'Standalone executable changed during smoke test'
+}
