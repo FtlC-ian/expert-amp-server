@@ -398,6 +398,7 @@
                 <input type="checkbox" id="menu-debug-upload-consent">
                 <label class="settings-checkbox-label" for="menu-debug-upload-consent">Upload this sanitized report to the public collector</label>
               </div>
+              <p class="settings-hint" id="menu-debug-upload-disabled" hidden></p>
               <div class="settings-action-row">
                 <button class="settings-save-btn" id="menu-debug-upload-report" type="button" disabled>Upload Report</button>
                 <span class="settings-status" id="menu-debug-report-status"></span>
@@ -457,6 +458,12 @@
               <label class="settings-checkbox-label" for="s-menu-debug-enabled">Enable Menu Debug &amp; Reporting wizard</label>
             </div>
             <p class="settings-hint">Disabled by default. This reveals the separate, short-lived STANDBY-only wizard above; it does not arm a session or authorize amplifier commands.</p>
+
+            <div class="settings-checkbox-row">
+              <input type="checkbox" id="s-menu-report-uploads-enabled">
+              <label class="settings-checkbox-label" for="s-menu-report-uploads-enabled">Allow optional diagnostic report uploads</label>
+            </div>
+            <p class="settings-hint">Nothing is sent unless you enable Menu Debug, review a report, check its consent box and choose Upload Report. Clear this to block all uploads while keeping local previews and downloads. This upload choice takes effect immediately when saved.</p>
 
           </div>
 

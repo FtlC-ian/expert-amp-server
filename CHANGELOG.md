@@ -1,8 +1,20 @@
 # Changelog
 
-## v0.5.3-rc.1 - 2026-12-18
+## v0.5.3 - 2026-12-29
 
-Release pipeline test build, not a feature release. It is the first release built by GitHub Actions, with build attestations and a Developer ID signed and notarized macOS binary. The application code is the same as v0.5.2. Use v0.5.2 unless you are helping test the build pipeline.
+Signed macOS build and Windows installer privacy release. Windows files are still not code-signed.
+
+### Added
+
+- Release builds now come from GitHub Actions in this public repository, with `SHA256SUMS` and GitHub build attestations for every file. See the [code signing policy](docs/CODE_SIGNING.md) for how to verify a download.
+- The Apple silicon macOS binary is signed with a Developer ID and notarized by Apple, so macOS opens it without the quarantine workaround. Tested on an Apple silicon Mac with an Expert 1.3K-FA over USB.
+- The Windows installer shows a privacy notice for the optional menu report upload and lets you turn uploads off. The choice is saved as `menuReportUploadsEnabled` and kept on upgrades. When it is off, the dashboard and API refuse to send menu reports. See the [privacy policy](docs/PRIVACY.md).
+- The Windows server executable and installer now carry the product name and version, shown in the file's Properties.
+
+### Upgrade notes
+
+- `menuReportUploadsEnabled` defaults to on when absent, matching earlier behaviour. A report is still only sent when you enable Menu Debug and choose to send one.
+- The Windows installer and executable are still not code-signed, so SmartScreen may warn about an unrecognized app.
 
 ## v0.5.2 - 2026-12-18
 

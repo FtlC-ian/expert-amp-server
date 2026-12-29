@@ -10,6 +10,12 @@ $rule = 'Expert Amp Server (Private)'
 $install = Join-Path $env:ProgramFiles 'Expert Amp Server'
 $data = Join-Path $env:ProgramData 'Expert Amp Server'
 $version = if ($env:CI_COMMIT_TAG) { $env:CI_COMMIT_TAG } else { "ci-$env:CI_COMMIT_SHORT_SHA" }
+# Keep in sync with packaging/tools/winversion: numeric semver core, else 0.0.0.0.
+$numericVersion = '0.0.0.0'
+if ($version -cmatch '^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)([-+].*)?$' -and
+    @($Matches[1], $Matches[2], $Matches[3] | Where-Object { [uint64]$_ -gt 65535 }).Count -eq 0) {
+    $numericVersion = "$($Matches[1]).$($Matches[2]).$($Matches[3]).0"
+}
 $url = 'http://localhost:8088/api/v1/version'
 
 function Assert-Admin {
@@ -65,6 +71,7 @@ if ($Cleanup) {
 }
 
 if ($Mode -eq 'Build') {
+    & "$PSScriptRoot/test-upload-policy.ps1"
     $tools = Join-Path $env:CI_PROJECT_DIR '.inno'
     New-Item -ItemType Directory -Force $tools | Out-Null
     $bootstrap = Join-Path $tools 'innosetup-6.7.4.exe'
@@ -73,9 +80,20 @@ if ($Mode -eq 'Build') {
     if ((Get-FileHash $bootstrap -Algorithm SHA256).Hash -ne 'A549929319F9120716677C685535CA4671E4B937B5FDC87E2585F32D8EB30E8C') { throw 'Inno Setup SHA256 mismatch' }
     Run-Installer $bootstrap "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /DIR=`"$tools\compiler`""
     $binary = (Resolve-Path "dist/expert-amp-server_${version}_windows_amd64.exe").Path
-    & "$tools\compiler\ISCC.exe" "/DBuildVersion=$version" "/DBinaryPath=$binary" packaging/windows/expert-amp-server.iss
+    & "$tools\compiler\ISCC.exe" "/DBuildVersion=$version" "/DNumericVersion=$numericVersion" "/DBinaryPath=$binary" packaging/windows/expert-amp-server.iss
     if ($LASTEXITCODE -ne 0) { throw 'ISCC failed' }
     $setup = Get-Item "dist/expert-amp-server_${version}_windows_setup.exe"
+    foreach ($artifact in @($binary, $setup.FullName)) {
+        $info = (Get-Item -LiteralPath $artifact).VersionInfo
+        $fixedFileVersion = @($info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart, $info.FilePrivatePart) -join '.'
+        $fixedProductVersion = @($info.ProductMajorPart, $info.ProductMinorPart, $info.ProductBuildPart, $info.ProductPrivatePart) -join '.'
+        if ($info.ProductName.Trim() -cne 'Expert Amp Server' -or $info.CompanyName.Trim() -cne 'Ian Ferrell' -or
+            $info.FileVersion.Trim() -cne $numericVersion -or $info.ProductVersion.Trim() -cne $version -or
+            $fixedFileVersion -cne $numericVersion -or $fixedProductVersion -cne $numericVersion) {
+            throw "Version resource mismatch in ${artifact}: $($info.ProductName) / $($info.CompanyName) / $($info.FileVersion) / $($info.ProductVersion); expected $numericVersion / $version"
+        }
+    }
+    Write-Host "PASS version resources: $numericVersion / $version on executable and installer"
     Write-Host "PASS installer build: $($setup.Name) ($($setup.Length) bytes)"
     exit 0
 }
@@ -103,6 +121,9 @@ if ($VerifyPayload) {
     Write-Host "PASS installed executable SHA256 $expectedHash"
 }
 Wait-Ready
+$config = Get-Content "$data\config.json" -Raw | ConvertFrom-Json
+if ($config.menuReportUploadsEnabled -cne $true) { throw 'Silent install must default diagnostic uploads to allowed (still requires per-report consent)' }
+Write-Host 'PASS silent install: explicit default menuReportUploadsEnabled=true'
 $service = Get-CimInstance Win32_Service -Filter "Name='$name'"
 if ($service.StartName -ne 'NT AUTHORITY\LocalService') { throw 'Wrong service identity' }
 $firewall = Get-NetFirewallRule -DisplayName $rule
@@ -124,6 +145,9 @@ if ((Get-Service $name).Status -ne 'Stopped') { throw 'Stop-Service failed' }
 Start-Service $name
 Wait-Ready
 Write-Host "PASS Stop-Service / Start-Service; GET version 200 $version"
+Invoke-RestMethod -Method Post -Uri 'http://localhost:8088/api/v1/settings' -ContentType 'application/json' -Body '{"menuReportUploadsEnabled":false}' | Out-Null
+$config = Get-Content "$data\config.json" -Raw | ConvertFrom-Json
+if ($config.menuReportUploadsEnabled -cne $false) { throw 'Upload opt-out was not persisted' }
 $savedConfig = (Get-FileHash "$data\config.json").Hash
 Run-Installer $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$env:CI_PROJECT_DIR\dist\windows-upgrade.log`""
 Wait-Ready

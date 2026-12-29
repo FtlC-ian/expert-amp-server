@@ -646,6 +646,18 @@
     let menuDebugAnnouncementKey = '';
     let menuDebugReportLoadKey = '';
     let menuDebugReportLoadInFlight = '';
+    let menuDebugUploadDisabledReason = '';
+
+    function updateMenuDebugUploadControls() {
+      const disabled = !!menuDebugUploadDisabledReason;
+      const consent = document.getElementById('menu-debug-upload-consent');
+      if (disabled) consent.checked = false;
+      consent.disabled = disabled || !menuDebugReport || menuDebugReport.complete !== true;
+      document.getElementById('menu-debug-upload-report').disabled = disabled || menuDebugRequestActive || !consent.checked || !menuDebugReport || menuDebugReport.complete !== true;
+      const notice = document.getElementById('menu-debug-upload-disabled');
+      notice.hidden = !disabled;
+      setTextIfChanged(notice, menuDebugUploadDisabledReason);
+    }
 
     function menuDebugHeaders(json) {
       const headers = {};
@@ -678,7 +690,7 @@
       menuDebugRequestActive = active;
       document.querySelectorAll('#menu-debug-body button').forEach(button => {
         if (button.id === 'menu-debug-upload-report') {
-          button.disabled = active || !document.getElementById('menu-debug-upload-consent').checked || !menuDebugReport || menuDebugReport.complete !== true;
+          updateMenuDebugUploadControls();
           return;
         }
         if (button.id === 'menu-debug-advance') {
@@ -717,6 +729,8 @@
 
     function renderMenuDebugSession(data) {
       const envelope = data || {};
+      menuDebugUploadDisabledReason = envelope.uploadDisabledReason || '';
+      updateMenuDebugUploadControls();
       const session = envelope.session || envelope;
       menuDebugSession = {
         ...session,
@@ -862,8 +876,7 @@
         document.getElementById('menu-debug-report-label').textContent = complete
           ? 'Completed sanitized report — promotion evidence'
           : 'INCOMPLETE sanitized diagnostic report — not promotion evidence';
-        document.getElementById('menu-debug-upload-consent').disabled = !complete;
-        document.getElementById('menu-debug-upload-report').disabled = !complete || !document.getElementById('menu-debug-upload-consent').checked;
+        updateMenuDebugUploadControls();
       } catch (err) {
         setStatus('menu-debug-report-status', err.message, 'err');
       } finally {
@@ -968,12 +981,12 @@
       }
     });
 
-    document.getElementById('menu-debug-upload-consent').addEventListener('change', event => {
-      document.getElementById('menu-debug-upload-report').disabled = menuDebugRequestActive || !event.target.checked || !menuDebugReport || menuDebugReport.complete !== true;
+    document.getElementById('menu-debug-upload-consent').addEventListener('change', () => {
+      updateMenuDebugUploadControls();
     });
 
     document.getElementById('menu-debug-upload-report').addEventListener('click', async () => {
-      if (!document.getElementById('menu-debug-upload-consent').checked) return;
+      if (menuDebugUploadDisabledReason || !document.getElementById('menu-debug-upload-consent').checked) return;
       const revision = menuDebugRevision();
       if (revision === null) return;
       setStatus('menu-debug-report-status', 'Uploading sanitized report…');
@@ -1084,6 +1097,13 @@
 
     function populateMenuDebugSetting(settings) {
       const enabled = !!(settings && settings.menuDebugEnabled);
+      document.getElementById('s-menu-report-uploads-enabled').checked = !!settings && settings.menuReportUploadsEnabled === true;
+      if (settings && settings.menuReportUploadsEnabled === false) {
+        menuDebugUploadDisabledReason = 'Diagnostic report uploads are disabled by the operator (menuReportUploadsEnabled=false). Local downloads remain available.';
+      } else if (menuDebugUploadDisabledReason.includes('menuReportUploadsEnabled=false')) {
+        menuDebugUploadDisabledReason = '';
+      }
+      updateMenuDebugUploadControls();
       document.getElementById('s-menu-debug-enabled').checked = enabled;
       const card = document.getElementById('menu-debug-card');
       card.hidden = !enabled;
@@ -1472,6 +1492,7 @@
         serialAssertDTR:       document.getElementById('s-assert-dtr').checked,
         serialAssertRTS:       document.getElementById('s-assert-rts').checked,
         menuDebugEnabled,
+        menuReportUploadsEnabled: document.getElementById('s-menu-report-uploads-enabled').checked,
         ...labelsFromSettingsForm(),
       };
       try {

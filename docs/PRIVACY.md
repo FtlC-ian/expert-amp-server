@@ -39,8 +39,30 @@ The collector briefly uses the IP address for rate limiting. It stores the repor
 maintainer review in Cloudflare D1, not request headers or IP addresses. There
 is no promised deletion schedule. See [Cloudflare’s privacy policy](https://www.cloudflare.com/privacypolicy/).
 
-Start the server with `-menu-report-collector-url=` to disable uploads entirely;
-local downloads still work. To use your own destination, set that flag to the
+Set `"menuReportUploadsEnabled": false` in the server's `config.json` to disable
+uploads entirely, regardless of the collector flag or environment variable.
+This persisted setting defaults to `true` for new and existing configurations;
+it only permits the optional upload workflow, never supplies consent. The
+dashboard disables upload controls and explains the opt-out; the API refuses
+uploads. Local previews and downloads still work. The Windows installer shows
+this privacy notice and offers **Allow optional diagnostic report uploads (nothing
+is sent unless you choose to send a report)**, checked by default. It writes the choice
+before starting the service and preserves any existing explicit setting on
+upgrade. When a choice is already saved, the installer hides the upload task
+and explains that it will keep that choice. To change it, open **Settings →
+Advanced Serial → Allow optional diagnostic report uploads** in the dashboard
+and save. Changing this setting takes effect immediately. Silent installation applies the default task choice; use
+`/TASKS="!diagnosticuploads"` to opt out on a new install. An existing explicit
+setting still takes precedence. The equivalent for Linux/Raspberry Pi (including
+a future .deb package) is the same `config.json` setting.
+
+The settings API currently has no authentication, so trusted LAN clients can
+change this upload setting. Restrict access to trusted devices; per-report
+consent is still required. Authentication is a separate follow-up, not a security
+guarantee supplied by the installer choice.
+
+Alternatively start the server with `-menu-report-collector-url=` to disable
+uploads. To use your own destination, set that flag to the
 full endpoint or set `EXPERT_AMP_MENU_REPORT_COLLECTOR_URL` to a nonempty URL.
 An empty environment variable selects the default, not opt-out. HTTPS is required
 except for loopback testing; redirects are not followed. A different collector

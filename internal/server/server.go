@@ -113,6 +113,7 @@ type settingsRequest struct {
 	VerifyFanModeOnStartup      *bool              `json:"verifyFanModeOnStartup,omitempty"`
 	FanBoostDurationMinutes     *int               `json:"fanBoostDurationMinutes,omitempty"`
 	MenuDebugEnabled            *bool              `json:"menuDebugEnabled,omitempty"`
+	MenuReportUploadsEnabled    *bool              `json:"menuReportUploadsEnabled,omitempty"`
 
 	SerialBaudRate           *int  `json:"serialBaudRate,omitempty"`
 	SerialReadTimeoutMs      *int  `json:"serialReadTimeoutMs,omitempty"`
@@ -1036,6 +1037,7 @@ func mergeSettingsRequest(current config.Settings, req settingsRequest) config.S
 		VerifyFanModeOnStartup:                 pickBool(current.VerifyFanModeOnStartup, req.VerifyFanModeOnStartup),
 		FanBoostDurationMinutes:                pickInt(current.FanBoostDurationMinutes, req.FanBoostDurationMinutes),
 		MenuDebugEnabled:                       pickBool(current.MenuDebugEnabled, req.MenuDebugEnabled),
+		MenuReportUploadsEnabled:               pickBool(current.MenuReportUploadsEnabled, req.MenuReportUploadsEnabled),
 		SerialBaudRate:                         pickPositiveInt(current.SerialBaudRate, req.SerialBaudRate),
 		SerialReadTimeoutMs:                    pickPositiveInt(current.SerialReadTimeoutMs, req.SerialReadTimeoutMs),
 		StatusPollCommandEnabled:               statusPollCommandEnabled,

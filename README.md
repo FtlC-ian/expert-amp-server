@@ -1,6 +1,6 @@
 # Expert Amp Server
 
-Expert Amp Server lets you monitor and control an SPE Expert amplifier from a web browser. Connect a Windows PC, Raspberry Pi or Linux computer to the amp by USB, then open the dashboard on that computer or another device on your station network. You can see the amp's display and use its front-panel controls without the vendor Windows app. A command-line build for Apple silicon Macs is also provided, but it has not been tested with an amp.
+Expert Amp Server lets you monitor and control an SPE Expert amplifier from a web browser. Connect a Windows PC, Raspberry Pi or Linux computer to the amp by USB, then open the dashboard on that computer or another device on your station network. You can see the amp's display and use its front-panel controls without the vendor Windows app. A signed command-line build for Apple silicon Macs is also provided.
 
 ![Front Panel layout](docs/reference/screens/watch-panel/front-panel-default.png)
 
@@ -12,13 +12,13 @@ Download, install, and open the dashboard. You do not need Go or the source code
 
 ### Windows
 
-1. Download the Windows x64 installer, `expert-amp-server_v0.5.2_windows_setup.exe`, from [GitHub Releases](https://github.com/FtlC-ian/expert-amp-server/releases/latest).
+1. Download the Windows x64 installer, `expert-amp-server_v0.5.3_windows_setup.exe`, from [GitHub Releases](https://github.com/FtlC-ian/expert-amp-server/releases/latest).
 2. Run the installer and approve the administrator prompt. The installer is not signed yet, so Windows may warn you. See the [Windows installation guide](docs/INSTALL_WINDOWS.md) for what to click. The box "Allow other devices on my home network" is ticked by default. Untick it if you only use the amp from this PC, because the dashboard has no password.
 3. Connect the amp's USB control port, then open **Expert Amp Server Dashboard** from the Start menu. In **Settings**, select the amp's COM port, save, and press **Restart Server**.
 
 The server runs in the background. You can also open <http://localhost:8088/> on the Windows PC.
 
-If you prefer to run it manually without installing a Windows service, the same release includes `expert-amp-server_v0.5.2_windows_amd64.exe`. Run it from a folder you want to keep, leave its window open, and visit <http://localhost:8088/>.
+If you prefer to run it manually without installing a Windows service, the same release includes `expert-amp-server_v0.5.3_windows_amd64.exe`. Run it from a folder you want to keep, leave its window open, and visit <http://localhost:8088/>.
 
 ### Raspberry Pi / Linux
 
@@ -28,36 +28,36 @@ If you prefer to run it manually without installing a Windows service, the same 
 
 ### macOS
 
-The release also includes an untested `darwin/arm64` command-line binary for Apple silicon Macs, not a `.pkg` installer or a Mac app. It has not been tested with an amp. There is no Intel Mac binary in the current release.
+The release also includes a `darwin/arm64` command-line binary for Apple silicon Macs, not a `.pkg` installer or a Mac app. It is signed and notarized by Apple, and it has been tested with a 1.3K-FA over USB. There is no Intel Mac binary.
 
-1. Download `expert-amp-server_v0.5.2_darwin_arm64` from [GitHub Releases](https://github.com/FtlC-ian/expert-amp-server/releases/latest). Put it in a folder you want to keep.
+1. Download `expert-amp-server_v0.5.3_darwin_arm64` from [GitHub Releases](https://github.com/FtlC-ian/expert-amp-server/releases/latest). Put it in a folder you want to keep.
 2. In Terminal, change to that folder and run:
 
    ```sh
-   chmod +x expert-amp-server_v0.5.2_darwin_arm64
-   ./expert-amp-server_v0.5.2_darwin_arm64 -config ./config.json
+   chmod +x expert-amp-server_v0.5.3_darwin_arm64
+   ./expert-amp-server_v0.5.3_darwin_arm64 -config ./config.json
    ```
 
 3. Keep Terminal open. Connect the amp's USB control port and open <http://localhost:8088/>. The serial port name looks like `/dev/cu.usbserial-...` or `/dev/cu.usbmodem...`. In **Settings**, choose the amp's serial port, save, then stop the server with Control-C and run the same command again.
 
-macOS may refuse to open a file downloaded from the web. If it does, run `xattr -d com.apple.quarantine expert-amp-server_v0.5.2_darwin_arm64` in Terminal, then try again. The file is not signed or notarized.
+From v0.5.3 on, the Mac binary is signed and notarized, so macOS opens it normally. Releases before v0.5.3 are not. If macOS refuses to open one of those, run `xattr -d com.apple.quarantine` followed by the file name in Terminal, then try again.
 
 This is a manual setup, not an installer-managed background service.
 
 ### Code signing
 
-Release builds are made by GitHub Actions from this public repository, with `SHA256SUMS` and GitHub build attestations you can check. Starting with v0.5.3, the macOS binary is signed with the maintainer's Apple Developer ID and notarized by Apple. For Windows, this project has applied to the SignPath Foundation for free code signing of the server and its installer. Until that is approved, Windows may warn that the installer is from an unrecognized publisher. See the [code signing policy](docs/CODE_SIGNING.md) for details and how to verify a download.
+Release builds are made by GitHub Actions from this public repository, with `SHA256SUMS` and GitHub build attestations you can check. Starting with v0.5.3, the macOS binary is signed with the maintainer's Apple Developer ID and notarized by Apple. Windows files are not signed yet. The project applied to the SignPath Foundation for free code signing in December 2026. They declined for now because the project does not have enough public adoption yet, and invited us to apply again later. Until then, Windows may warn that the installer is from an unrecognized publisher. See the [code signing policy](docs/CODE_SIGNING.md) for details and how to verify a download.
 
 ## What you need
 
 - An SPE Expert amplifier.
-- A Windows PC, Raspberry Pi, or Linux computer near the amp. An untested build is also available for Apple silicon Macs. Use a machine supported by the release downloads listed above.
+- A Windows PC, Raspberry Pi, Linux computer, or Apple silicon Mac near the amp. Use a machine supported by the release downloads listed above.
 - A USB cable from that computer to the amp's built-in USB Type-B control port. Do not use the separate CAT radio serial ports for Expert Amp Server.
 - A trusted station LAN if you want to open the dashboard from another computer or phone.
 
 Development and fan-control hardware testing use a First Series Expert 1.3K-FA. Users have also reported the server working on Expert 1.5K-FA and 2K-FA amplifiers; one 2K-FA installation uses the confirmed 57600 troubleshooting fallback.
 
-The Windows installer was tested on Windows 11 with a 1.3K-FA over USB.
+The Windows installer was tested on Windows 11, and the macOS build on an Apple silicon Mac, each with a 1.3K-FA over USB.
 
 Fan-control profiles are hardware-confirmed for the First Series 1.3K-FA, Second Series 1.5K-FA, and exact-firmware Third Series 2K-FA. See [Fan cooling and temperature safety](#fan-cooling-and-temperature-safety) for the limits before enabling automation.
 
@@ -302,6 +302,21 @@ controls are currently paused; an absent or empty list means none are paused.
 
 ### Menu Debug & Reporting
 
+To disable all diagnostic uploads while keeping local previews/downloads, set
+`"menuReportUploadsEnabled": false` in `config.json` (also supported by the
+settings API). It defaults to `true`, which permits uploads but never replaces
+per-report explicit consent. The Windows installer presents a privacy notice
+and checked-by-default optional-upload task; upgrades preserve an existing
+explicit setting. Silent installs apply the default, or accept
+`/TASKS="!diagnosticuploads"` for a new-install opt-out. This setting overrides
+the collector flag/environment variable. See the [privacy policy](docs/PRIVACY.md),
+including the equivalent Linux/Raspberry Pi configuration.
+
+When an upload choice is already saved, the installer hides its upload task and
+keeps that choice. Change it in dashboard **Settings → Advanced Serial → Allow
+optional diagnostic report uploads**, then save; the upload choice takes effect
+immediately.
+
 The advanced Menu Debug wizard is disabled by default and intended for supervised compatibility testing. Arming requires the exact acknowledgement, fresh protocol STANDBY/RX, a checksum-valid STANDBY home display, inactive fan control, disarmed overtemperature standby, and an exclusive actuation lease. The built-in wizard requests only the fan capability, so successful fan verification finalizes its report without silently continuing into separate bank discovery; API clients may still request bank topology explicitly. One guarded start runs discovery and the frozen apply plan automatically, but every command still receives one authorization and waits for newer matching display evidence before the next command. The wizard pauses for physical candidate confirmation, restores automatically only after a positive answer, then pauses again for physical restored confirmation. A serial reconnect or an observed change to a different identified model invalidates the entire active session and discards all report evidence, so different hardware cannot continue or relabel it.
 
 The reviewed First Series Expert 1.3K-FA profile may propose reversible fan and two-bank A/B tests. The Expert 1.5K-FA Second Series fan profile follows its captured CONFIG-first topology; both fan profiles have physically verified apply and restoration evidence and are eligible for production fan control. Unknown models and F-KFA NORMAL/QUIET layouts remain topology-only; QUIET is never treated as high cooling. TX is latched immediately. TX, stale evidence, an unexpected screen, timeout, abort, transport failure, or safety preemption stops the session fail-closed; the wizard never retries blindly, restores OPERATE, or performs blind menu recovery.
@@ -329,7 +344,7 @@ Start here:
 ### Build release artifacts
 
 ```bash
-VERSION=v0.5.2 CHANNEL=release packaging/scripts/build-release.sh
+VERSION=v0.5.3 CHANNEL=release packaging/scripts/build-release.sh
 ```
 
 The release helper builds Linux ARM64, ARMv7, AMD64, and macOS ARM64 by default, injects build metadata, and copies the sample config plus systemd unit into `dist/` with `SHA256SUMS`. Build from a clean, reviewed commit into an empty output directory; see the [release checklist](docs/release/READINESS.md) for verification and publication boundaries. Set `TARGETS="linux/arm64"` for a Pi-only development build.

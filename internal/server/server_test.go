@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gorilla/websocket"
 	"github.com/FtlC-ian/expert-amp-server/internal/api"
 	"github.com/FtlC-ian/expert-amp-server/internal/apidocs"
 	"github.com/FtlC-ian/expert-amp-server/internal/config"
@@ -31,7 +32,6 @@ import (
 	"github.com/FtlC-ian/expert-amp-server/internal/runtime"
 	"github.com/FtlC-ian/expert-amp-server/internal/serial"
 	"github.com/FtlC-ian/expert-amp-server/internal/transport"
-	"github.com/gorilla/websocket"
 )
 
 type stubButtonTransport struct {
@@ -472,6 +472,10 @@ func TestMenuDebugIncompleteReportIsVisibleButNotUploadable(t *testing.T) {
 	}
 	uploader := &stubMenuDebugUploader{}
 	menuAPI := &menuDebugAPI{opts: Options{MenuDebug: controller, MenuDebugUploader: uploader, Version: VersionInfo{Version: "test"}}, firmware: "1.2.3"}
+	menuAPI.opts.Config, err = config.NewManager(filepath.Join(t.TempDir(), "config.json"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
 	preview := httptest.NewRecorder()
 	previewReq := httptest.NewRequest(http.MethodGet, "/api/v1/menu-debug/report", nil)
 	previewReq.Header.Set(menuDebugTokenHeader, token)
@@ -1141,6 +1145,34 @@ func TestV1SettingsPersistsMenuDebugEnabled(t *testing.T) {
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/settings", strings.NewReader(`{"menuDebugEnabled":false}`)))
 	if rec.Code != http.StatusOK || mgr.Get().Settings.MenuDebugEnabled {
 		t.Fatalf("disable status = %d settings=%+v body=%s", rec.Code, mgr.Get().Settings, rec.Body.String())
+	}
+}
+
+func TestV1SettingsUploadPolicyPatchPreservesOptOut(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	mgr, err := config.NewManager(path, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := NewHandler(Options{Config: mgr, StatusState: runtime.NewStatusState(api.Status{})})
+	for _, body := range []string{`{"menuReportUploadsEnabled":false}`, `{"panelModelLabel":"My amp"}`} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/settings", strings.NewReader(body)))
+		if rec.Code != http.StatusOK || mgr.Get().Settings.MenuReportUploadsEnabled {
+			t.Fatalf("patch %s: status=%d body=%s settings=%+v", body, rec.Code, rec.Body.String(), mgr.Get().Settings)
+		}
+	}
+	reloaded, err := config.NewManager(path, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloaded.Get().Settings.MenuReportUploadsEnabled {
+		t.Fatal("opt-out did not survive reload")
+	}
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/settings", nil))
+	if !strings.Contains(rec.Body.String(), `"menuReportUploadsEnabled":false`) {
+		t.Fatal(rec.Body.String())
 	}
 }
 
@@ -2091,12 +2123,62 @@ func TestMenuDebugUploaderFailureDoesNotCrashAndCanRetry(t *testing.T) {
 	}
 	uploader := &stubMenuDebugUploader{err: errors.New("collector unavailable")}
 	menuAPI := &menuDebugAPI{opts: Options{MenuDebug: controller, MenuDebugUploader: uploader, Version: VersionInfo{Version: "v0.3.2"}}, firmware: "1.2.3"}
+	mgr, err := config.NewManager(filepath.Join(t.TempDir(), "config.json"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	menuAPI.opts.Config = mgr
 	request := func() *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/menu-debug/report/upload", strings.NewReader(fmt.Sprintf(`{"expectedRevision":%d,"consent":true}`, view.Revision)))
 		req.Header.Set(menuDebugTokenHeader, token)
 		menuAPI.upload(rec, req)
 		return rec
+	}
+	menuAPI.opts.Config = nil
+	if rec := request(); rec.Code != http.StatusForbidden || uploader.calls != 0 {
+		t.Fatalf("missing config must fail closed: status=%d calls=%d body=%s", rec.Code, uploader.calls, rec.Body.String())
+	}
+	menuAPI.opts.Config = mgr
+	reader, writer := io.Pipe()
+	defer reader.Close()
+	defer writer.Close()
+	inflight := httptest.NewRecorder()
+	inflightRequest := httptest.NewRequest(http.MethodPost, "/api/v1/menu-debug/report/upload", reader)
+	inflightRequest.Header.Set(menuDebugTokenHeader, token)
+	done := make(chan struct{})
+	go func() { defer close(done); menuAPI.upload(inflight, inflightRequest) }()
+	if _, err := writer.Write([]byte(fmt.Sprintf(`{"expectedRevision":%d,`, view.Revision))); err != nil {
+		t.Fatal(err)
+	}
+	settings := mgr.Get().Settings
+	settings.MenuReportUploadsEnabled = false
+	if _, err := mgr.Update(settings); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writer.Write([]byte(`"consent":true}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("upload did not finish")
+	}
+	if inflight.Code != http.StatusForbidden || uploader.calls != 0 {
+		t.Fatalf("mid-request opt-out: status=%d calls=%d body=%s", inflight.Code, uploader.calls, inflight.Body.String())
+	}
+	if rec := request(); rec.Code != http.StatusForbidden || uploader.calls != 0 || !strings.Contains(rec.Body.String(), "menuReportUploadsEnabled=false") {
+		t.Fatalf("opt-out status=%d calls=%d body=%s", rec.Code, uploader.calls, rec.Body.String())
+	}
+	if response := menuAPI.response(view, ""); !response.ReportAvailable || !strings.Contains(response.UploadDisabledReason, "menuReportUploadsEnabled=false") {
+		t.Fatalf("opt-out must leave local report available and explain disabled uploads: %+v", response)
+	}
+	settings.MenuReportUploadsEnabled = true
+	if _, err := mgr.Update(settings); err != nil {
+		t.Fatal(err)
 	}
 	if rec := request(); rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("first upload status=%d body=%s", rec.Code, rec.Body.String())
@@ -2145,6 +2227,10 @@ func TestMenuDebugReconnectBlocksCompletedReportAccess(t *testing.T) {
 
 	uploader := &stubMenuDebugUploader{}
 	menuAPI := &menuDebugAPI{opts: Options{MenuDebug: controller, MenuDebugUploader: uploader, Version: VersionInfo{Version: "test"}}, firmware: "1.2.3"}
+	menuAPI.opts.Config, err = config.NewManager(filepath.Join(t.TempDir(), "config.json"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
 	controller.ObserveSerialSession(2)
 	view, err = controller.Current(token)
 	if err != nil {

@@ -79,7 +79,8 @@ type Settings struct {
 	// Menu debug/reporting is an advanced, explicitly enabled workflow. Only
 	// this enable flag is persisted; session tokens and in-progress discovery
 	// state remain in memory.
-	MenuDebugEnabled bool `json:"menuDebugEnabled"`
+	MenuDebugEnabled         bool `json:"menuDebugEnabled"`
+	MenuReportUploadsEnabled bool `json:"menuReportUploadsEnabled"`
 
 	// Serial connection parameters for live ingest.
 	SerialBaudRate           int  `json:"serialBaudRate,omitempty"`
@@ -155,6 +156,7 @@ type rawSettings struct {
 	VerifyFanModeOnStartup       *bool             `json:"verifyFanModeOnStartup,omitempty"`
 	FanBoostDurationMinutes      *int              `json:"fanBoostDurationMinutes,omitempty"`
 	MenuDebugEnabled             *bool             `json:"menuDebugEnabled,omitempty"`
+	MenuReportUploadsEnabled     *bool             `json:"menuReportUploadsEnabled,omitempty"`
 
 	SerialBaudRate           *int  `json:"serialBaudRate,omitempty"`
 	SerialReadTimeoutMs      *int  `json:"serialReadTimeoutMs,omitempty"`
@@ -182,6 +184,7 @@ func DefaultSettings(listenAddress string) Settings {
 		DisplayPollingEnabled:    true,
 		StatusPollingEnabled:     true,
 		AmplifierTemperatureUnit: tempunit.Celsius,
+		MenuReportUploadsEnabled: true,
 
 		AutomaticFanPolicyEnabled: false,
 		FanHighTemperatureC:       DefaultFanHighTemperatureC,
@@ -406,6 +409,9 @@ func (r rawSettings) normalize(defaults Settings) Settings {
 	if r.MenuDebugEnabled != nil {
 		out.MenuDebugEnabled = *r.MenuDebugEnabled
 	}
+	if r.MenuReportUploadsEnabled != nil {
+		out.MenuReportUploadsEnabled = *r.MenuReportUploadsEnabled
+	}
 	if r.SerialBaudRate != nil && *r.SerialBaudRate > 0 {
 		out.SerialBaudRate = *r.SerialBaudRate
 	}
@@ -493,6 +499,7 @@ func normalizeSettings(in, defaults Settings) Settings {
 	out.VerifyFanModeOnStartup = in.VerifyFanModeOnStartup
 	out.FanBoostDurationMinutes = in.FanBoostDurationMinutes
 	out.MenuDebugEnabled = in.MenuDebugEnabled
+	out.MenuReportUploadsEnabled = in.MenuReportUploadsEnabled
 	if in.SerialBaudRate > 0 {
 		out.SerialBaudRate = in.SerialBaudRate
 	}

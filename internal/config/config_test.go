@@ -47,6 +47,9 @@ func TestNewManagerCreatesDefaultConfig(t *testing.T) {
 	if snap.Settings.MenuDebugEnabled {
 		t.Fatal("MenuDebugEnabled = true, want disabled by default")
 	}
+	if !snap.Settings.MenuReportUploadsEnabled {
+		t.Fatal("MenuReportUploadsEnabled must default true without supplying consent")
+	}
 	if snap.Settings.SerialAssertDTR || snap.Settings.SerialAssertRTS {
 		t.Fatalf("serial control lines must default off: %+v", snap.Settings)
 	}

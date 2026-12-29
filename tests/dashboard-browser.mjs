@@ -25,6 +25,14 @@ try {
  const screenshot=async name=>{const im=await call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(im.data,'base64'));};
  await navigate('?kiosk=1&layout=classic');assert.equal(await evalJS('currentLayout()'),'classic');
  await navigate('');await evalJS("localStorage.clear();localStorage.setItem('expertAmpLayout','operator');localStorage.setItem('expertAmpNight','false')");
+ await evalJS(`menuDebugReport = {complete:true}; menuDebugUploadDisabledReason = 'Diagnostic report uploads are disabled by the operator (menuReportUploadsEnabled=false). Local downloads remain available.'; document.getElementById('menu-debug-upload-consent').checked = true; updateMenuDebugUploadControls(); setMenuDebugBusy(false);`);
+ assert.equal(await evalJS("document.getElementById('menu-debug-upload-report').disabled"),true);
+ assert.equal(await evalJS("document.getElementById('menu-debug-upload-consent').disabled && !document.getElementById('menu-debug-upload-consent').checked"),true);
+ assert.equal(await evalJS("!document.getElementById('menu-debug-upload-disabled').hidden && document.getElementById('menu-debug-upload-disabled').textContent.includes('Local downloads remain available')"),true);
+ assert.equal(await evalJS("document.getElementById('menu-debug-download-report').disabled"),false);
+ await evalJS("menuDebugUploadDisabledReason = ''; document.getElementById('menu-debug-upload-consent').checked = true; updateMenuDebugUploadControls()");
+ assert.equal(await evalJS("document.getElementById('menu-debug-upload-report').disabled"),false);
+ console.log('PASS: diagnostic opt-out disables upload and consent with an explanation, not local downloads; re-enable still needs report consent');
  for(const layout of ['panel','operator','classic','glance','strip']) {
   await navigate('?layout='+layout+'&kiosk=1');
   assert.equal(await evalJS('currentLayout()'),layout);
@@ -126,5 +134,23 @@ try {
  console.log('PASS: night URL overrides and local Settings persistence remain independent');
  assert.equal(writes.length,0,'display-only layouts or browser-local Settings sent a write');assert.equal(exceptions.length,0,JSON.stringify(exceptions));
  console.log('PASS: zero HTTP writes, zero uncaught browser exceptions');
+ const initialPolicy = (await (await fetch(base+'/api/v1/settings')).json()).data.settings.menuReportUploadsEnabled;
+ try {
+  await navigate('');
+  await evalJS("switchTab('settings'); loadSettingsPage()");
+  for (const enabled of [false,true]) {
+   await evalJS(`document.getElementById('s-menu-report-uploads-enabled').checked=${enabled};document.getElementById('save-advanced').click()`);
+   await wait(500);
+   const saved = await (await fetch(base+'/api/v1/settings')).json();
+   assert.equal(saved.data.settings.menuReportUploadsEnabled,enabled);
+   await evalJS('loadSettingsPage()');
+   assert.equal(await evalJS("document.getElementById('s-menu-report-uploads-enabled').checked"),enabled);
+   if (!enabled) assert.equal(await evalJS("!document.getElementById('menu-debug-upload-disabled').hidden"),true);
+  }
+  assert.equal(exceptions.length,0,JSON.stringify(exceptions));
+  console.log('PASS: dashboard Settings saves and reloads diagnostic upload policy through the real API');
+ } finally {
+  await fetch(base+'/api/v1/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({menuReportUploadsEnabled:initialPolicy})});
+ }
  await call('Browser.close');
 } finally {if(ws)ws.close();chrome.kill();await wait(200);fs.rmSync(profile,{recursive:true,force:true});}
