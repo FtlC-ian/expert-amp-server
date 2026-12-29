@@ -1,9 +1,11 @@
 # Code signing policy
 
-**Status: Windows releases are not yet signed through SignPath.** We are seeking
-Foundation sponsorship. The following attribution applies only once approved
-and signing is active: Free code signing provided by [SignPath.io](https://signpath.io),
-certificate by [SignPath Foundation](https://signpath.org).
+**Status: Windows releases are not signed yet.** We applied to the SignPath
+Foundation in December 2026. They declined for now and invited us to apply again
+once the project has more public adoption. If we are approved later, this
+attribution will apply once signing is active: Free code signing provided by
+[SignPath.io](https://signpath.io), certificate by
+[SignPath Foundation](https://signpath.org).
 
 Under this policy, official release binaries are built only by GitHub Actions
 from tagged source in the [public repository](https://github.com/FtlC-ian/expert-amp-server).
@@ -65,3 +67,29 @@ timeout or missing output. Never fall back to unsigned input.
    with the verified signed result. Stage both final files for hashing and
    attestation. Check the installed executable against the standalone file before
    publishing the draft.
+
+### Windows version metadata
+
+Signing requires matching product name and version metadata on the executable and
+the installer. Both carry:
+
+| Field | Value |
+| --- | --- |
+| Product name | `Expert Amp Server` |
+| Company | `Ian Ferrell` |
+| Numeric file/product version | `MAJOR.MINOR.PATCH.0` from the release tag (`v0.5.3-rc.1` → `0.5.3.0`); `0.0.0.0` for `ci-*`, `dev` or any non-semver build |
+| Product version string | The full release string exactly (`v0.5.3-rc.1`, `ci-1a2b3c4d`) |
+
+`packaging/scripts/build-release.sh` generates the executable's resource with
+`packaging/tools/winversion` and the pinned `go-winres` v0.3.3 (ISC licence), and
+links the temporary `cmd/server/rsrc_windows_*.syso` only into Windows builds. The
+file is gitignored, removed on exit and byte-reproducible. `packaging/windows/ci.ps1`
+passes the same numeric value to Inno Setup (`VersionInfo*` directives) and fails the
+build if either file's metadata differs. To check an executable offline run
+`packaging/scripts/verify-winres.sh <exe> <version>`; the transformation is covered by
+`go test ./packaging/tools/winversion`.
+
+The resource compiler is a `tool` dependency in `go.mod`; `go.sum` records its
+module and dependency hashes. Build and verification scripts use
+`GOFLAGS=-mod=readonly go tool go-winres`, so resource generation cannot silently change
+the dependency selection. These tool dependencies are not linked into the server.

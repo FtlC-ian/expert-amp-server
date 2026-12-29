@@ -92,6 +92,7 @@ type menuDebugSessionResponse struct {
 	Prerequisites          menuDebugPrerequisites `json:"prerequisites"`
 	Proposal               menuDebugProposal      `json:"proposal,omitempty"`
 	ReportAvailable        bool                   `json:"reportAvailable"`
+	UploadDisabledReason   string                 `json:"uploadDisabledReason,omitempty"`
 	FanOverrideAutoCleared bool                   `json:"fanOverrideAutoCleared,omitempty"`
 	Token                  string                 `json:"token,omitempty"`
 }
@@ -573,6 +574,10 @@ func (m *menuDebugAPI) upload(w http.ResponseWriter, r *http.Request) {
 	if !allowMethodAPI(w, r, http.MethodPost) {
 		return
 	}
+	if m.opts.Config == nil || !m.opts.Config.Get().Settings.MenuReportUploadsEnabled {
+		writeAPIError(w, http.StatusForbidden, m.uploadDisabledReason())
+		return
+	}
 	if !m.available(w) {
 		return
 	}
@@ -622,14 +627,37 @@ func (m *menuDebugAPI) upload(w http.ResponseWriter, r *http.Request) {
 	}
 	m.uploads[view.ID] = true
 	m.mu.Unlock()
+	uploaded := false
+	defer func() {
+		if !uploaded {
+			m.mu.Lock()
+			delete(m.uploads, view.ID)
+			m.mu.Unlock()
+		}
+	}()
+	if m.opts.Config == nil || !m.opts.Config.Get().Settings.MenuReportUploadsEnabled {
+		writeAPIError(w, http.StatusForbidden, m.uploadDisabledReason())
+		return
+	}
 	if err := m.opts.MenuDebugUploader.Upload(r.Context(), report); err != nil {
-		m.mu.Lock()
-		delete(m.uploads, view.ID)
-		m.mu.Unlock()
 		writeAPIError(w, http.StatusServiceUnavailable, fmt.Sprintf("menu-debug report upload failed: %v", err))
 		return
 	}
+	uploaded = true
 	writeAPI(w, http.StatusAccepted, api.Response{Success: true, Message: "sanitized menu-debug report uploaded"})
+}
+
+func (m *menuDebugAPI) uploadDisabledReason() string {
+	if m.opts.Config == nil {
+		return "Diagnostic report uploads are disabled because the saved upload policy is unavailable. Local downloads remain available."
+	}
+	if m.opts.Config != nil && !m.opts.Config.Get().Settings.MenuReportUploadsEnabled {
+		return "Diagnostic report uploads are disabled by the operator (menuReportUploadsEnabled=false). Local downloads remain available."
+	}
+	if m.opts.MenuDebugUploader == nil {
+		return "Diagnostic report uploads are disabled because no collector is configured. Local downloads remain available."
+	}
+	return ""
 }
 
 func (m *menuDebugAPI) sendDiscovery(ctx context.Context, token string, view menudebug.SessionView) (menudebug.SessionView, error) {
@@ -896,7 +924,7 @@ func observationIsFresh(observedAt time.Time, window time.Duration) bool {
 func (m *menuDebugAPI) response(view menudebug.SessionView, token string) menuDebugSessionResponse {
 	_, prerequisites := m.prerequisites()
 	report := m.currentReport()
-	return menuDebugSessionResponse{Session: view, Prerequisites: prerequisites, Proposal: proposalFor(view), ReportAvailable: len(report.Capabilities) > 0, Token: token}
+	return menuDebugSessionResponse{Session: view, Prerequisites: prerequisites, Proposal: proposalFor(view), ReportAvailable: len(report.Capabilities) > 0, UploadDisabledReason: m.uploadDisabledReason(), Token: token}
 }
 
 func proposalFor(view menudebug.SessionView) menuDebugProposal {

@@ -7,3 +7,4 @@ dist/
 /server
 /display-capture
 AGENTS.md
+*.syso
