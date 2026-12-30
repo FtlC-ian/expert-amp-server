@@ -15,6 +15,11 @@
       padding: 24px 16px 56px;
     }
 
+    #update-notice:not([hidden]) { display:flex; align-items:center; gap:12px; justify-content:space-between; margin-bottom:12px; padding:8px 12px; background:var(--panel); border:1px solid var(--line); border-radius:4px; font-size:.8rem; }
+    #update-notice a { color:var(--text); }
+    #update-dismiss { background:transparent; color:var(--muted); border:1px solid var(--line); border-radius:3px; cursor:pointer; }
+    body.kiosk #update-notice, body.skin-watch #update-notice { display:none; }
+
     /* ── Header ── */
     .page-header {
       display: flex;

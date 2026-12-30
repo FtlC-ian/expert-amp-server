@@ -32,6 +32,10 @@
     </div>
 
     <!-- Tab navigation -->
+    <aside id="update-notice" hidden aria-label="Software update">
+      <a id="update-release" target="_blank" rel="noopener noreferrer"></a>
+      <button id="update-dismiss" type="button" aria-label="Dismiss update notice">Dismiss</button>
+    </aside>
     <nav class="tab-nav" aria-label="Primary">
       <button class="tab-btn active" id="tab-watch" type="button" aria-controls="view-watch" aria-current="page" onclick="switchTab('watch')">Watch</button>
       <button class="tab-btn" id="tab-settings" type="button" aria-controls="view-settings" onclick="switchTab('settings')">Settings</button>
@@ -465,6 +469,12 @@
             </div>
             <p class="settings-hint">Nothing is sent unless you enable Menu Debug, review a report, check its consent box and choose Upload Report. Clear this to block all uploads while keeping local previews and downloads. This upload choice takes effect immediately when saved.</p>
 
+            <div class="settings-checkbox-row">
+              <input type="checkbox" id="s-update-check-enabled">
+              <label class="settings-checkbox-label" for="s-update-check-enabled">Check GitHub for new versions (once a day)</label>
+            </div>
+            <p class="settings-hint">This shares your browser's IP address with GitHub. No amplifier data is sent. Clear this and save to stop checks. Updates are never downloaded or installed automatically.</p>
+
           </div>
 
           <div class="settings-action-row">
@@ -516,6 +526,7 @@
 <script src="/web/layouts/classic.js"></script>
 <script src="/web/layouts/glance.js"></script>
 <script src="/web/layouts/strip.js"></script>
+<script src="/web/update-check.js"></script>
 <script src="/web/shared.js"></script>
 </body>
 </html>

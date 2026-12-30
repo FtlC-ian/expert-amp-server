@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.5.4 - 2026-12-30
+
+Update notice release.
+
+### Added
+
+- The dashboard now tells you when a newer version is out. Once a day, your browser checks GitHub for the latest stable release and, if it is newer than the version you are running, shows a small notice linking to the release page. You can dismiss it until the next version comes out. Nothing is downloaded or installed automatically. Kiosk and read-only displays never check, and development or pre-release builds never show the notice.
+- **Check GitHub for new versions (once a day)** in **Settings → Advanced Serial** turns the check on or off. It is on by default. The check shares your browser's IP address with GitHub and sends no amplifier data. See the [privacy policy](docs/PRIVACY.md).
+
+### Upgrade notes
+
+- From v0.5.4 on, the dashboard can tell you when a newer version is out, so you no longer have to watch for releases yourself. It only does this if the update check is on in Settings and you open the dashboard in a regular Front Panel or Operator view. Kiosk and read-only displays never check.
+- The Windows installer and executable are still not code-signed, so SmartScreen may warn about an unrecognized app.
+
 ## v0.5.3 - 2026-12-29
 
 Signed macOS build and Windows installer privacy release. Windows files are still not code-signed.

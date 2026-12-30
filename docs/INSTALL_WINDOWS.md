@@ -1,6 +1,6 @@
 # Install on Windows
 
-Download the Windows x64 installer (`expert-amp-server_v0.5.3_windows_setup.exe`)
+Download the Windows x64 installer (`expert-amp-server_v0.5.4_windows_setup.exe`)
 from the project's GitHub Releases page, and check it against `SHA256SUMS` from
 the same release if you like. Run it and approve the Windows administrator prompt.
 This early release is not signed: SmartScreen may say **Windows protected your
@@ -85,14 +85,14 @@ to request SCM recovery. Interactive Windows runs still exit on API restart, jus
 like interactive Linux/macOS runs. The binary does not install or remove services.
 
 Build the installer on Windows with Inno Setup 6.7.4. From the repository root,
-pass `/DBuildVersion=v0.5.3`, `/DNumericVersion=0.5.3.0`, and
+pass `/DBuildVersion=v0.5.4`, `/DNumericVersion=0.5.4.0`, and
 `/DBinaryPath=<absolute path to the Windows x64 executable>` to `ISCC.exe`
 followed by `packaging/windows/expert-amp-server.iss`. Derive the numeric value
-for your release version with `go run ./packaging/tools/winversion -version v0.5.3 -numeric`.
+for your release version with `go run ./packaging/tools/winversion -version v0.5.4 -numeric`.
 For example, from PowerShell:
 
 ```powershell
-$version = 'v0.5.3'
+$version = 'v0.5.4'
 $numeric = go run ./packaging/tools/winversion -version $version -numeric
 & ISCC.exe "/DBuildVersion=$version" "/DNumericVersion=$numeric" "/DBinaryPath=C:\path\to\expert-amp-server.exe" packaging/windows/expert-amp-server.iss
 ```

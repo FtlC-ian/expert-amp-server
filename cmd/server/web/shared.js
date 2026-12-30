@@ -1096,6 +1096,8 @@
     }
 
     function populateMenuDebugSetting(settings) {
+      document.getElementById('s-update-check-enabled').checked = !!settings && settings.updateCheckEnabled !== false;
+      UpdateCheck.refresh(settings, !kiosk && !['classic', 'glance', 'strip'].includes(currentLayout()));
       const enabled = !!(settings && settings.menuDebugEnabled);
       document.getElementById('s-menu-report-uploads-enabled').checked = !!settings && settings.menuReportUploadsEnabled === true;
       if (settings && settings.menuReportUploadsEnabled === false) {
@@ -1493,6 +1495,7 @@
         serialAssertRTS:       document.getElementById('s-assert-rts').checked,
         menuDebugEnabled,
         menuReportUploadsEnabled: document.getElementById('s-menu-report-uploads-enabled').checked,
+        updateCheckEnabled: document.getElementById('s-update-check-enabled').checked,
         ...labelsFromSettingsForm(),
       };
       try {
@@ -1658,6 +1661,7 @@
         if (!snap) return;
         setupCard.classList.toggle('hidden', !snap.needsSetup);
         if (snap.settings) {
+          UpdateCheck.refresh(snap.settings, !kiosk && !['classic', 'glance', 'strip'].includes(currentLayout()));
           displayPollingEnabled = !!snap.settings.displayPollingEnabled;
           applyStationLabels(snap.settings);
           if (panelModelLabel) panelModelLabel.textContent = panelModelDisplay(latestStatus);

@@ -1148,6 +1148,39 @@ func TestV1SettingsPersistsMenuDebugEnabled(t *testing.T) {
 	}
 }
 
+func TestV1SettingsUpdateCheckPatchPreservesOptOut(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	mgr, err := config.NewManager(path, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := NewHandler(Options{Config: mgr})
+	for _, body := range []string{`{"updateCheckEnabled":false}`, `{"panelModelLabel":"My amp"}`} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/settings", strings.NewReader(body)))
+		if rec.Code != http.StatusOK || mgr.Get().Settings.UpdateCheckEnabled {
+			t.Fatalf("patch %s: status=%d body=%s", body, rec.Code, rec.Body.String())
+		}
+	}
+	reloaded, err := config.NewManager(path, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloaded.Get().Settings.UpdateCheckEnabled {
+		t.Fatal("opt-out did not survive reload")
+	}
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/settings", nil))
+	if !strings.Contains(rec.Body.String(), `"updateCheckEnabled":false`) {
+		t.Fatal(rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/settings", strings.NewReader(`{"updateCheckEnabled":true}`)))
+	if rec.Code != http.StatusOK || !mgr.Get().Settings.UpdateCheckEnabled {
+		t.Fatalf("enable: status=%d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestV1SettingsUploadPolicyPatchPreservesOptOut(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	mgr, err := config.NewManager(path, "")
