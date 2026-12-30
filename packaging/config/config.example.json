@@ -10,6 +10,7 @@
   "overtemperatureStandbyArmed": false,
   "menuDebugEnabled": false,
   "menuReportUploadsEnabled": true,
+  "updateCheckEnabled": true,
   "rawPassthroughClientIdleTimeoutSeconds": 0,
   "rawPassthroughEnabled": false,
   "rawPassthroughAllowWhileArmed": false,

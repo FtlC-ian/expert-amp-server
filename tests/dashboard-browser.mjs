@@ -85,13 +85,13 @@ try {
     await publish({...sample,lastContactAt});
     assert.equal(await evalJS(`document.querySelector('#layout-${layout} .dashboard-skin').classList.contains('stale')`),false,'server/browser clock skew must not override recentContact');
   }
-  await evalJS('lastStatusReceivedAt=performance.now()-6000');await wait(100);
+  await evalJS('window.quietStatusSocket=statusSocket;window.quietStatusHandler=statusSocket.onmessage;statusSocket.onmessage=null;lastStatusReceivedAt=performance.now()-6000');await wait(100);
   assert.equal(await evalJS(`document.querySelector('#layout-${layout} .dashboard-skin').classList.contains('stale')`),true,'frozen open websocket must become stale on local elapsed time');
   await evalJS(`window.freshProbeCalls=0;window.originalFetch=fetch;fetch=async(url,options)=>url==='/api/v1/status' ? (freshProbeCalls++,Response.json({success:true,data:{...${JSON.stringify(sample)},lastContactAt:new Date().toISOString()}})) : originalFetch(url,options);lastStatusReceivedAt=performance.now()-6000`);
-  await wait(2300);
+  for(let attempt=0;attempt<25 && !await evalJS('freshProbeCalls>0');attempt++) await wait(200);
   assert.equal(await evalJS('freshProbeCalls>0'),true,'quiet changed-only websocket requires shared REST contact probe');
   assert.equal(await evalJS(`document.querySelector('#layout-${layout} .dashboard-skin').classList.contains('stale')`),false,'fresh REST contact must recover a silent open websocket');
-  await evalJS('fetch=originalFetch');
+  await evalJS('fetch=originalFetch;quietStatusSocket.onmessage=quietStatusHandler');
   await publish({...sample,modelName:'Expert 2K-FA'});
   assert.equal(await evalJS(`document.querySelector('#layout-${layout} .dashboard-skin').classList.contains('stale')`),false);
   if(layout==='classic')assert.equal(await evalJS("(()=>{const ids=[...document.querySelectorAll('#layout-classic svg [id]')].map(e=>e.id);return new Set(ids).size===ids.length})()"),true);
@@ -134,23 +134,101 @@ try {
  console.log('PASS: night URL overrides and local Settings persistence remain independent');
  assert.equal(writes.length,0,'display-only layouts or browser-local Settings sent a write');assert.equal(exceptions.length,0,JSON.stringify(exceptions));
  console.log('PASS: zero HTTP writes, zero uncaught browser exceptions');
- const initialPolicy = (await (await fetch(base+'/api/v1/settings')).json()).data.settings.menuReportUploadsEnabled;
+ const initialSettings = (await (await fetch(base+'/api/v1/settings')).json()).data.settings;
+ const initialPolicy = initialSettings.menuReportUploadsEnabled;
  try {
   await navigate('');
   await evalJS("switchTab('settings'); loadSettingsPage()");
   for (const enabled of [false,true]) {
-   await evalJS(`document.getElementById('s-menu-report-uploads-enabled').checked=${enabled};document.getElementById('save-advanced').click()`);
+   await evalJS(`document.getElementById('s-menu-report-uploads-enabled').checked=${enabled};document.getElementById('s-update-check-enabled').checked=${enabled};document.getElementById('save-advanced').click()`);
    await wait(500);
    const saved = await (await fetch(base+'/api/v1/settings')).json();
    assert.equal(saved.data.settings.menuReportUploadsEnabled,enabled);
+   assert.equal(saved.data.settings.updateCheckEnabled,enabled);
    await evalJS('loadSettingsPage()');
    assert.equal(await evalJS("document.getElementById('s-menu-report-uploads-enabled').checked"),enabled);
+   assert.equal(await evalJS("document.getElementById('s-update-check-enabled').checked"),enabled);
    if (!enabled) assert.equal(await evalJS("!document.getElementById('menu-debug-upload-disabled').hidden"),true);
   }
   assert.equal(exceptions.length,0,JSON.stringify(exceptions));
-  console.log('PASS: dashboard Settings saves and reloads diagnostic upload policy through the real API');
+  console.log('PASS: dashboard Settings saves and reloads diagnostic upload and update-check policies through the real API');
  } finally {
-  await fetch(base+'/api/v1/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({menuReportUploadsEnabled:initialPolicy})});
+  await fetch(base+'/api/v1/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({menuReportUploadsEnabled:initialPolicy,updateCheckEnabled:initialSettings.updateCheckEnabled})});
  }
+ // Install the mock before page scripts, exercising the real startup path without contacting GitHub.
+ const updateSource = ({running='v0.5.3', channel='release', latest='v0.5.4', enabled=true, failure='', reset=true, cached=null, url='https://github.com/FtlC-ian/expert-amp-server/releases/tag/v0.5.4'}={}) => `
+  ${reset ? "localStorage.removeItem('expertAmpUpdateCheck');localStorage.removeItem('expertAmpUpdateDismissed');" : ''}
+  ${cached ? `localStorage.setItem('expertAmpUpdateCheck',JSON.stringify(${JSON.stringify(cached)}));` : ''}
+  window.githubCalls=0;
+  const realFetch=window.fetch;
+  window.fetch=async (url,options)=>{
+   if(url==='/api/v1/version') return Response.json({success:true,data:{version:${JSON.stringify(running)},channel:${JSON.stringify(channel)}}});
+   if(url==='/api/v1/settings') {
+    const response=await realFetch(url,options);const body=await response.json();body.data.settings.updateCheckEnabled=${enabled};return Response.json(body);
+   }
+   if(String(url).startsWith('https://api.github.com/')) {
+    githubCalls++;
+    if(${JSON.stringify(failure)}==='network') throw new Error('offline');
+    if(${JSON.stringify(failure)}==='timeout') return new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError'))));
+    if(${JSON.stringify(failure)}==='json') return new Response('{bad json');
+    if(['403','429','500'].includes(${JSON.stringify(failure)})) return new Response('',{status:Number(${JSON.stringify(failure)})});
+    return Response.json({tag_name:${JSON.stringify(latest)},html_url:${JSON.stringify(url)}});
+   }
+   return realFetch(url,options);
+  };
+ `;
+ let updateScript;
+ const updatePage=async(options={},query='?layout=panel')=>{
+  if(updateScript) await call('Page.removeScriptToEvaluateOnNewDocument',{identifier:updateScript});
+  updateScript=(await call('Page.addScriptToEvaluateOnNewDocument',{source:updateSource(options)})).identifier;
+  await navigate(query);
+ };
+ const bannerShown=()=>evalJS("!document.getElementById('update-notice').hidden && getComputedStyle(document.getElementById('update-notice')).display!=='none'");
+ await updatePage();
+ assert.equal(await bannerShown(),true);
+ assert.equal(await evalJS("document.getElementById('update-release').textContent"),'Expert Amp Server v0.5.4 is available');
+ assert.equal(await evalJS("document.getElementById('update-release').href"),'https://github.com/FtlC-ian/expert-amp-server/releases/tag/v0.5.4');
+ await evalJS("document.getElementById('update-dismiss').click()");
+ assert.equal(await bannerShown(),false);
+ await updatePage({reset:false});
+ assert.equal(await bannerShown(),false);
+ assert.equal(await evalJS('githubCalls'),0,'cached dismissed version must not refetch');
+ await evalJS("localStorage.setItem('expertAmpUpdateCheck',JSON.stringify({checkedAt:Date.now()-86400000,release:null}))");
+ await updatePage({reset:false,latest:'v0.5.5'});
+ assert.equal(await bannerShown(),true,'newer version must supersede dismissal');
+ assert.equal(await evalJS('githubCalls'),1);
+ await updatePage({reset:false});
+ assert.equal(await bannerShown(),true,'daily cache must retain the successful result');
+ assert.equal(await evalJS('githubCalls'),0);
+ await updatePage({cached:{checkedAt:Date.now()-23*60*60*1000,release:{tag_name:'v0.5.6',html_url:'https://github.com/FtlC-ian/expert-amp-server/releases/tag/v0.5.6'}}});
+ assert.equal(await bannerShown(),true);
+ assert.equal(await evalJS('githubCalls'),0,'23-hour-old result must not refetch');
+ for(const options of [
+  {latest:'v0.5.3'}, {latest:'v0.5.2'}, {latest:'v0.5.4-rc.1'}, {latest:'invalid'},
+  {running:'v0.5.3-rc.1'}, {running:'dev'}, {running:'ci-123abc'}, {running:'v0.5.3-dirty'},
+  {running:'v0.5.3-2-gabcdef'}, {channel:'ci'}, {enabled:false},
+  {url:'https://github.com.evil.example/FtlC-ian/expert-amp-server/releases/tag/v0.5.4'},
+  {url:'javascript:alert(1)'},
+ ]) {
+  await updatePage(options);
+  assert.equal(await bannerShown(),false,JSON.stringify(options));
+  if(options.enabled===false || options.running || options.channel) assert.equal(await evalJS('githubCalls'),0,'ineligible or opted-out page must not fetch');
+ }
+ for(const query of ['?layout=panel&kiosk=1','?layout=classic','?layout=glance','?layout=strip']) {
+  await updatePage({},query);assert.equal(await bannerShown(),false);assert.equal(await evalJS('githubCalls'),0);
+ }
+ await updatePage({},'?layout=panel&night=1');assert.equal(await bannerShown(),true);
+ assert.equal(await evalJS("getComputedStyle(document.getElementById('update-release')).color"),'rgb(201, 88, 78)');
+ for(const failure of ['network','403','429','500','json','timeout']) {
+  await updatePage({failure});
+  if(failure==='timeout') await wait(4200);
+  assert.equal(await bannerShown(),false,failure);
+  assert.equal(await evalJS('githubCalls'),1);
+  await updatePage({failure,reset:false});
+  assert.equal(await evalJS('githubCalls'),0,'failed attempt must be cached for 24 hours');
+  assert.equal(await bannerShown(),false);
+ }
+ assert.equal(exceptions.length,0,JSON.stringify(exceptions));
+ console.log('PASS: update notice eligibility, safe link/text, opt-out/no fetch, dismissal per version, daily success/failure cache, timeout, kiosk/read-only exclusion and night colors');
  await call('Browser.close');
 } finally {if(ws)ws.close();chrome.kill();await wait(200);fs.rmSync(profile,{recursive:true,force:true});}

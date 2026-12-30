@@ -42,11 +42,11 @@ For 32-bit Pi targets, use `GOOS=linux GOARCH=arm GOARM=7`. The production box u
 
 ## Copy to the Pi
 
-Official release assets are raw binaries, not archives: select `expert-amp-server_v0.5.3_linux_arm64` for a 64-bit ARM Pi or `expert-amp-server_v0.5.3_linux_arm_v7` for ARMv7. Download `SHA256SUMS`, `config.example.json`, and `expert-amp-server.service` from the same release. In that directory, check the files you downloaded before installing (a full `sha256sum -c SHA256SUMS` requires every listed file):
+Official release assets are raw binaries, not archives: select `expert-amp-server_v0.5.4_linux_arm64` for a 64-bit ARM Pi or `expert-amp-server_v0.5.4_linux_arm_v7` for ARMv7. Download `SHA256SUMS`, `config.example.json`, and `expert-amp-server.service` from the same release. In that directory, check the files you downloaded before installing (a full `sha256sum -c SHA256SUMS` requires every listed file):
 
 ```bash
-grep -E ' (expert-amp-server_v0\.5\.3_linux_arm64|config\.example\.json|expert-amp-server\.service)$' SHA256SUMS | sha256sum -c -
-cp expert-amp-server_v0.5.3_linux_arm64 expert-amp-server
+grep -E ' (expert-amp-server_v0\.5\.4_linux_arm64|config\.example\.json|expert-amp-server\.service)$' SHA256SUMS | sha256sum -c -
+cp expert-amp-server_v0.5.4_linux_arm64 expert-amp-server
 chmod +x expert-amp-server
 ```
 

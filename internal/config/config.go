@@ -38,6 +38,7 @@ const (
 )
 
 type Settings struct {
+	UpdateCheckEnabled    bool   `json:"updateCheckEnabled"`
 	SerialPort            string `json:"serialPort"`
 	ListenAddress         string `json:"listenAddress"`
 	PollingMode           string `json:"pollingMode"`
@@ -130,6 +131,7 @@ type FanPolicyRuntimeState struct {
 }
 
 type rawSettings struct {
+	UpdateCheckEnabled           *bool             `json:"updateCheckEnabled,omitempty"`
 	SerialPort                   *string           `json:"serialPort"`
 	ListenAddress                *string           `json:"listenAddress"`
 	PollingMode                  *string           `json:"pollingMode"`
@@ -178,6 +180,7 @@ func DefaultSettings(listenAddress string) Settings {
 		listenAddress = ":8088"
 	}
 	return Settings{
+		UpdateCheckEnabled:       true,
 		ListenAddress:            listenAddress,
 		PollingMode:              string(PollingModeBoth),
 		PollIntervalMs:           DefaultPollIntervalMs,
@@ -337,6 +340,9 @@ func (m *Manager) UpdateFanPolicyState(next FanPolicyRuntimeState) error {
 
 func (r rawSettings) normalize(defaults Settings) Settings {
 	out := defaults
+	if r.UpdateCheckEnabled != nil {
+		out.UpdateCheckEnabled = *r.UpdateCheckEnabled
+	}
 	if r.SerialPort != nil {
 		out.SerialPort = *r.SerialPort
 	}
@@ -462,6 +468,7 @@ func (r rawSettings) normalize(defaults Settings) Settings {
 
 func normalizeSettings(in, defaults Settings) Settings {
 	out := defaults
+	out.UpdateCheckEnabled = in.UpdateCheckEnabled
 	out.SerialPort = strings.TrimSpace(in.SerialPort)
 	if in.ListenAddress != "" {
 		out.ListenAddress = strings.TrimSpace(in.ListenAddress)

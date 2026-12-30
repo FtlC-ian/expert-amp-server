@@ -92,7 +92,7 @@ begin
   else
     UpgradeText := 'On the next page, clear "Allow optional diagnostic report uploads" if you want this function switched off completely. When you update an existing install, the installer keeps the choice already saved in your settings.';
   Page := CreateCustomPage(wpWelcome, 'Privacy and optional diagnostics',
-    'Nothing is sent unless you choose to send it');
+    'Dashboard update checks and optional report uploads');
   Notice := TNewMemo.Create(Page);
   Notice.Parent := Page.Surface;
   Notice.SetBounds(0, 0, Page.SurfaceWidth, Page.SurfaceHeight - ScaleY(36));
@@ -100,7 +100,7 @@ begin
   Notice.ScrollBars := ssVertical;
   Notice.WordWrap := True;
   Notice.Text :=
-    'Expert Amp Server does not collect telemetry, check for updates, or send anything in the background.' + #13#10 + #13#10 +
+    'Expert Amp Server does not collect automatic telemetry. The dashboard can check GitHub for a new version once a day from your browser. This shares your browser''s IP address with GitHub, not amplifier data. Nothing is downloaded or installed automatically. To turn checks off, open Settings > Advanced Serial, clear "Check GitHub for new versions (once a day)" and save.' + #13#10 + #13#10 +
     'It has one optional feature for troubleshooting amplifier menus. It is off until you turn on "Menu Debug" in the dashboard''s advanced settings. If you run it and then check the consent box and press "Upload Report", the server sends a report to the project''s receive-only collector (a Cloudflare service). The report contains your amplifier model and firmware, the menu settings that were tested, and copies of the amplifier''s display text with times. Like any web service, the collector can see your internet (IP) address. Reports may contain details that identify your station, so review the preview first.' + #13#10 + #13#10 +
     'You can save and view reports on your own computer without sending them.' + #13#10 + #13#10 +
     UpgradeText + #13#10 + #13#10 +

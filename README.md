@@ -12,13 +12,13 @@ Download, install, and open the dashboard. You do not need Go or the source code
 
 ### Windows
 
-1. Download the Windows x64 installer, `expert-amp-server_v0.5.3_windows_setup.exe`, from [GitHub Releases](https://github.com/FtlC-ian/expert-amp-server/releases/latest).
+1. Download the Windows x64 installer, `expert-amp-server_v0.5.4_windows_setup.exe`, from [GitHub Releases](https://github.com/FtlC-ian/expert-amp-server/releases/latest).
 2. Run the installer and approve the administrator prompt. The installer is not signed yet, so Windows may warn you. See the [Windows installation guide](docs/INSTALL_WINDOWS.md) for what to click. The box "Allow other devices on my home network" is ticked by default. Untick it if you only use the amp from this PC, because the dashboard has no password.
 3. Connect the amp's USB control port, then open **Expert Amp Server Dashboard** from the Start menu. In **Settings**, select the amp's COM port, save, and press **Restart Server**.
 
 The server runs in the background. You can also open <http://localhost:8088/> on the Windows PC.
 
-If you prefer to run it manually without installing a Windows service, the same release includes `expert-amp-server_v0.5.3_windows_amd64.exe`. Run it from a folder you want to keep, leave its window open, and visit <http://localhost:8088/>.
+If you prefer to run it manually without installing a Windows service, the same release includes `expert-amp-server_v0.5.4_windows_amd64.exe`. Run it from a folder you want to keep, leave its window open, and visit <http://localhost:8088/>.
 
 ### Raspberry Pi / Linux
 
@@ -30,12 +30,12 @@ If you prefer to run it manually without installing a Windows service, the same 
 
 The release also includes a `darwin/arm64` command-line binary for Apple silicon Macs, not a `.pkg` installer or a Mac app. It is signed and notarized by Apple, and it has been tested with a 1.3K-FA over USB. There is no Intel Mac binary.
 
-1. Download `expert-amp-server_v0.5.3_darwin_arm64` from [GitHub Releases](https://github.com/FtlC-ian/expert-amp-server/releases/latest). Put it in a folder you want to keep.
+1. Download `expert-amp-server_v0.5.4_darwin_arm64` from [GitHub Releases](https://github.com/FtlC-ian/expert-amp-server/releases/latest). Put it in a folder you want to keep.
 2. In Terminal, change to that folder and run:
 
    ```sh
-   chmod +x expert-amp-server_v0.5.3_darwin_arm64
-   ./expert-amp-server_v0.5.3_darwin_arm64 -config ./config.json
+   chmod +x expert-amp-server_v0.5.4_darwin_arm64
+   ./expert-amp-server_v0.5.4_darwin_arm64 -config ./config.json
    ```
 
 3. Keep Terminal open. Connect the amp's USB control port and open <http://localhost:8088/>. The serial port name looks like `/dev/cu.usbserial-...` or `/dev/cu.usbmodem...`. In **Settings**, choose the amp's serial port, save, then stop the server with Control-C and run the same command again.
@@ -71,6 +71,7 @@ Fan-control profiles are hardware-confirmed for the First Series 1.3K-FA, Second
 - For developers: provides a documented HTTP/WebSocket API, a way for other programs to read amp readings and send controls, with live updates. It can support custom station dashboards and future gauges in Thetis, the radio-control software.
 - Includes an example dashboard for Node-RED, a tool that lets you connect devices and automate tasks by joining blocks on screen.
 - Includes Windows installation and Raspberry Pi/Linux service setup instructions, plus a release build helper.
+- Shows a dismissible notice when a newer stable version is available. Your browser checks GitHub at most once a day; nothing is installed automatically. To stop checks, clear **Check GitHub for new versions (once a day)** in **Settings → Advanced Serial** and save. The check shares your browser's IP address with GitHub. See the [privacy policy](docs/PRIVACY.md).
 
 More guides:
 
@@ -344,7 +345,7 @@ Start here:
 ### Build release artifacts
 
 ```bash
-VERSION=v0.5.3 CHANNEL=release packaging/scripts/build-release.sh
+VERSION=v0.5.4 CHANNEL=release packaging/scripts/build-release.sh
 ```
 
 The release helper builds Linux ARM64, ARMv7, AMD64, and macOS ARM64 by default, injects build metadata, and copies the sample config plus systemd unit into `dist/` with `SHA256SUMS`. Build from a clean, reviewed commit into an empty output directory; see the [release checklist](docs/release/READINESS.md) for verification and publication boundaries. Set `TARGETS="linux/arm64"` for a Pi-only development build.

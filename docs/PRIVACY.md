@@ -1,13 +1,37 @@
 # Privacy policy
 
-Expert Amp Server will not transfer information to other networked systems
-unless specifically requested by the user or the person installing or operating
-it. There is no automatic telemetry, update check or background report upload.
+Expert Amp Server does not collect automatic telemetry or upload reports in the
+background. The dashboard can check GitHub for new versions, as described below.
+The server itself does not contact GitHub for updates.
 
 The server responds to clients on its configured listeners. Dashboard, API,
 WebSocket and optional raw pass-through clients can receive amplifier data and
 may control the equipment. Keep access limited to trusted devices. Local logs,
 settings and downloaded reports are not automatically sent to the project.
+
+## Dashboard update check
+
+By default, the dashboard checks for a new stable release when you open it in a
+regular Front Panel or Operator view. Your browser, not the server, requests
+`https://api.github.com/repos/FtlC-ian/expert-amp-server/releases/latest`.
+GitHub receives your browser's IP address and normal HTTPS request information,
+such as its browser type. The check sends no amplifier readings, station labels,
+settings or reports. It sends no credentials or referring page address. See
+[GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+The browser remembers the result and time in local storage for 24 hours, including
+failed attempts. Each browser profile and dashboard address has its own cache;
+clearing browser data also clears it. Kiosk and read-only displays do not check,
+and development or pre-release server builds do not check. A small notice links
+to a newer stable release. Dismissing it hides that version until a newer one is
+found. Nothing is downloaded or installed automatically.
+
+To stop checks, open **Settings → Advanced Serial**, clear **Check GitHub for new
+versions (once a day)** and save. The persisted setting is
+`"updateCheckEnabled": false` in `config.json`; it defaults to `true` when absent.
+It takes effect without a server restart. When it is off, the dashboard makes no
+update request to GitHub, even if a previous result is cached. A request already
+sent cannot be taken back. Reload other open dashboards after changing it.
 
 ## Optional Menu Debug report
 
@@ -57,7 +81,7 @@ setting still takes precedence. The equivalent for Linux/Raspberry Pi (including
 a future .deb package) is the same `config.json` setting.
 
 The settings API currently has no authentication, so trusted LAN clients can
-change this upload setting. Restrict access to trusted devices; per-report
+change the upload and update-check settings. Restrict access to trusted devices; per-report
 consent is still required. Authentication is a separate follow-up, not a security
 guarantee supplied by the installer choice.
 
